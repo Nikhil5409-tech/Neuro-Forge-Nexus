@@ -1,0 +1,18 @@
+package com.neuroforge.nexus.api.dto;
+
+import com.neuroforge.nexus.task.Priority;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+
+import java.time.LocalDate;
+import java.util.UUID;
+
+public record TaskRequest(
+        @NotNull UUID projectId,
+        @NotBlank @Size(max = 160) String title,
+        @NotBlank @Size(max = 4000) String description,
+        @NotNull UUID assigneeId,
+        @NotNull Priority priority,
+        @NotNull LocalDate deadline
+) { }

@@ -1,0 +1,38 @@
+# Environment and credentials
+.env
+.env.*
+**/.env
+**/.env.*
+
+# Dependencies and generated output
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+.angular/
+**/.angular/
+target/
+**/target/
+coverage/
+**/coverage/
+out-tsc/
+**/out-tsc/
+
+# Logs and temporary files
+*.log
+npm-debug.log*
+yarn-error.log*
+backend-error.txt
+tmp/
+**/tmp/
+
+# IDE and operating-system files
+.idea/
+**/.idea/
+.vscode/
+**/.vscode/
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.env.local
