@@ -1,0 +1,109 @@
+import type { Project, TaskPriority } from './api.service';
+
+export type WorkspaceRole = 'ADMIN' | 'PROJECT_MANAGER' | 'DEVELOPER' | 'TESTER' | 'DEVOPS_ENGINEER';
+export type ProjectWorkspaceStatus = 'PLANNED' | 'ACTIVE' | 'COMPLETED';
+export type ProjectAssignmentStatus = 'ASSIGNED' | 'ACCEPTED' | 'DECLINED';
+export type WorkflowTaskStatus = 'TO_DO' | 'IN_PROGRESS' | 'DONE';
+export type AssignmentResponseStatus = 'PENDING' | 'ACCEPTED' | 'DECLINED';
+export type SprintStatus = 'PLANNED' | 'ACTIVE' | 'COMPLETED';
+
+export interface WorkspaceProject extends Project {
+  expectedEndDate?: string;
+  assignmentStatus?: ProjectAssignmentStatus | null;
+  workspaceStatus?: ProjectWorkspaceStatus;
+}
+
+export interface WorkspaceTask {
+  id: string;
+  title: string;
+  description: string;
+  projectId: string;
+  projectName: string;
+  sprintId: string | null;
+  sprintName: string | null;
+  assigneeId: string;
+  assigneeName: string;
+  createdById: string;
+  createdByName: string;
+  priority: TaskPriority;
+  status: WorkflowTaskStatus;
+  assignmentResponseStatus: AssignmentResponseStatus;
+  startDate: string;
+  dueDate: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Page<T> {
+  content: T[];
+  number: number;
+  totalPages: number;
+  totalElements: number;
+}
+
+export interface WorkspaceTaskFilters {
+  projectId?: string;
+  assigneeId?: string;
+  priority?: TaskPriority;
+  status?: WorkflowTaskStatus;
+  assignmentResponseStatus?: AssignmentResponseStatus;
+  search?: string;
+  sprintId?: string;
+}
+
+export interface TaskHistory {
+  id: string;
+  taskId: string;
+  actorId: string | null;
+  actorName: string | null;
+  eventType: string;
+  previousValue: string | null;
+  newValue: string | null;
+  details: string | null;
+  description: string | null;
+  occurredAt: string;
+}
+
+export interface Sprint {
+  id: string;
+  name: string;
+  goal: string | null;
+  description: string | null;
+  projectId: string;
+  projectName: string;
+  startDate: string;
+  endDate: string;
+  status: SprintStatus;
+  totalTasks: number;
+  completedTasks: number;
+  remainingTasks: number;
+  completionPercentage: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SprintProgress {
+  sprintId: string;
+  totalTasks: number;
+  completedTasks: number;
+  remainingTasks: number;
+  completionPercentage: number;
+}
+
+export interface ProjectMember {
+  userId: string;
+  fullName: string;
+  email: string;
+  addedAt: string;
+  addedByName: string;
+}
+
+export interface ProjectAssignmentHistory {
+  id: string;
+  previousManagerName: string | null;
+  newManagerName: string;
+  changedByName: string;
+  changedAt: string;
+  assignedByName: string;
+  occurredAt: string;
+}

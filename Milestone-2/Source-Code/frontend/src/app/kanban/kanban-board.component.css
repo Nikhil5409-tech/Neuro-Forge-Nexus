@@ -1,0 +1,403 @@
+:host {
+  display: block;
+}
+
+.kanban-page {
+  max-width: 1480px;
+  margin: 0 auto;
+  padding: 2rem clamp(1rem, 3vw, 2.5rem) 3rem;
+}
+
+.page-heading,
+.column-heading,
+.card-topline,
+.alert {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.page-heading {
+  margin-bottom: 1.5rem;
+}
+
+.eyebrow {
+  margin: 0 0 0.35rem;
+  color: #5b65d8;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin-top: 0;
+}
+
+h1 {
+  margin-bottom: 0.4rem;
+  font-size: clamp(1.8rem, 3vw, 2.5rem);
+}
+
+.page-description {
+  margin-bottom: 0;
+  color: #5b6474;
+}
+
+.user-summary {
+  display: grid;
+  gap: 0.25rem;
+  text-align: right;
+  font-weight: 700;
+}
+
+.role-label {
+  color: #697386;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.filter-panel {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(120px, 1fr)) auto;
+  align-items: end;
+  gap: 0.85rem;
+  padding: 1rem;
+  border: 1px solid #e0e5ee;
+  border-radius: 0.9rem;
+  background: #fff;
+  box-shadow: 0 5px 18px rgb(22 34 61 / 5%);
+}
+
+.filter-field,
+.status-control {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.filter-field label,
+.status-control label {
+  color: #4a5362;
+  font-size: 0.78rem;
+  font-weight: 750;
+}
+
+select,
+input {
+  min-width: 0;
+  min-height: 2.6rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid #cbd3df;
+  border-radius: 0.5rem;
+  background: #fff;
+  color: #182232;
+  font: inherit;
+}
+
+select:focus-visible,
+input:focus-visible,
+button:focus-visible,
+a:focus-visible {
+  outline: 3px solid #5b65d8;
+  outline-offset: 2px;
+}
+
+.reset-button,
+.link-button {
+  min-height: 2.6rem;
+  padding: 0.5rem 0.8rem;
+  border: 1px solid #cbd3df;
+  border-radius: 0.5rem;
+  background: #f7f8fb;
+  color: #202b3c;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.reset-button:hover,
+.link-button:hover {
+  background: #eceffa;
+}
+
+.alert,
+.loading-message,
+.saving-message {
+  padding: 0.8rem 1rem;
+  border-radius: 0.55rem;
+}
+
+.alert {
+  margin: 0 0 1rem;
+}
+
+.error {
+  border: 1px solid #e9b5b5;
+  background: #fff2f2;
+  color: #852727;
+}
+
+.success {
+  border: 1px solid #a9dbc2;
+  background: #effbf5;
+  color: #17613d;
+}
+
+.link-button {
+  min-height: auto;
+  border-color: transparent;
+  background: transparent;
+  color: inherit;
+  text-decoration: underline;
+}
+
+.loading-message {
+  margin: 1rem 0;
+  background: #eef2ff;
+  color: #334078;
+}
+
+.empty-state {
+  margin: 1.5rem 0;
+  padding: 2rem;
+  border: 1px dashed #cbd3df;
+  border-radius: 0.9rem;
+  background: #fbfcfe;
+  text-align: center;
+}
+
+.empty-state h2 {
+  margin-bottom: 0.4rem;
+}
+
+.empty-state p {
+  margin-bottom: 0;
+  color: #5b6474;
+}
+
+.board {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(250px, 1fr));
+  align-items: start;
+  gap: 1rem;
+  margin-top: 1.25rem;
+}
+
+.board-column {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #e0e5ee;
+  border-radius: 0.9rem;
+  background: #f4f6fa;
+}
+
+.column-heading {
+  padding: 1rem;
+  border-bottom: 1px solid #e0e5ee;
+}
+
+.column-heading h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.task-count {
+  display: grid;
+  width: 1.8rem;
+  height: 1.8rem;
+  place-items: center;
+  border-radius: 50%;
+  background: #e4e8f3;
+  color: #303b50;
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.task-list {
+  display: grid;
+  min-height: 5rem;
+  gap: 0.8rem;
+  padding: 0.8rem;
+}
+
+.task-card {
+  padding: 1rem;
+  border: 1px solid #e1e5ed;
+  border-radius: 0.7rem;
+  background: #fff;
+  box-shadow: 0 3px 10px rgb(24 34 50 / 5%);
+}
+
+.task-card[cdkDrag] {
+  cursor: grab;
+}
+
+.task-card[cdkDragDisabled] {
+  cursor: default;
+}
+
+.task-card h3 {
+  margin: 0.7rem 0 0.35rem;
+  font-size: 1rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.task-short-id {
+  color: #697386;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.75rem;
+}
+
+.priority {
+  padding: 0.2rem 0.5rem;
+  border-radius: 1rem;
+  font-size: 0.69rem;
+  font-weight: 850;
+  letter-spacing: 0.04em;
+}
+
+.priority-low {
+  background: #edf2f7;
+  color: #394b5e;
+}
+
+.priority-medium {
+  background: #eaf0ff;
+  color: #344b9a;
+}
+
+.priority-high {
+  background: #fff0d6;
+  color: #744700;
+}
+
+.priority-critical {
+  background: #ffe4e4;
+  color: #8a2020;
+}
+
+.task-description {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-bottom: 0.8rem;
+  color: #5b6474;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.task-meta {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0;
+}
+
+.task-meta div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.6rem;
+  font-size: 0.78rem;
+}
+
+.task-meta dt {
+  color: #697386;
+}
+
+.task-meta dd {
+  margin: 0;
+  color: #293447;
+  font-weight: 700;
+  text-align: right;
+}
+
+.due-date {
+  display: inline-block;
+  padding: 0.15rem 0.4rem;
+  border-radius: 0.35rem;
+  background: #f0f2f7;
+  color: #263248;
+  font-variant-numeric: tabular-nums;
+}
+
+.assignment-state {
+  margin: 0.8rem 0;
+  padding: 0.5rem 0.6rem;
+  border-radius: 0.45rem;
+  background: #f4f6fa;
+  color: #4a5362;
+  font-size: 0.75rem;
+}
+
+.status-control select {
+  width: 100%;
+}
+
+.saving-message {
+  margin: 0.65rem 0 0;
+  padding: 0.4rem 0.55rem;
+  background: #eef2ff;
+  color: #334078;
+  font-size: 0.78rem;
+}
+
+.cdk-drag-preview {
+  box-sizing: border-box;
+  border-radius: 0.7rem;
+  box-shadow: 0 10px 24px rgb(24 34 50 / 18%);
+}
+
+.cdk-drag-placeholder {
+  min-height: 5rem;
+  border: 1px dashed #8a95aa;
+  border-radius: 0.7rem;
+  background: #e9edf4;
+}
+
+@media (max-width: 1120px) {
+  .filter-panel {
+    grid-template-columns: repeat(3, minmax(130px, 1fr));
+  }
+
+  .search-filter {
+    grid-column: span 2;
+  }
+}
+
+@media (max-width: 800px) {
+  .board {
+    grid-template-columns: 1fr;
+  }
+
+  .board-column {
+    min-width: 0;
+  }
+}
+
+@media (max-width: 560px) {
+  .kanban-page {
+    padding: 1.2rem 0.8rem 2rem;
+  }
+
+  .page-heading {
+    align-items: start;
+    flex-direction: column;
+  }
+
+  .user-summary {
+    text-align: left;
+  }
+
+  .filter-panel {
+    grid-template-columns: 1fr;
+  }
+
+  .search-filter {
+    grid-column: auto;
+  }
+}

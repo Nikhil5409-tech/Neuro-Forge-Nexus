@@ -1,0 +1,203 @@
+<main class="kanban-page">
+  @if (!canReadKanban) {
+    <section class="empty-state" aria-labelledby="kanban-unavailable-title">
+      <h2 id="kanban-unavailable-title">Kanban is not enabled for this role</h2>
+      <p>The backend task listing and sprint APIs support administrators, project managers and developers.</p>
+    </section>
+  } @else {
+  <section class="page-heading" aria-labelledby="page-title">
+    <div>
+      <p class="eyebrow">Milestone 2 - Task management</p>
+      <h1 id="page-title">Kanban board</h1>
+      <p class="page-description">Track authorized project tasks through their current workflow status.</p>
+    </div>
+    @if (currentUser(); as user) {
+      <div class="user-summary" aria-label="Signed-in user">
+        <span>{{ user.fullName }}</span>
+        <span class="role-label">{{ user.role.replace('_', ' ') }}</span>
+      </div>
+    }
+  </section>
+
+  @if (projectError()) {
+    <div class="alert error" role="alert">
+      <span>{{ projectError() }}</span>
+      <button type="button" class="link-button" (click)="retryProjects()">Retry projects</button>
+    </div>
+  }
+  @if (boardError()) {
+    <div class="alert error" role="alert">
+      <span>{{ boardError() }}</span>
+      <button type="button" class="link-button" (click)="retry()">Retry</button>
+    </div>
+  }
+  @if (sprintError()) {
+    <div class="alert error" role="alert">
+      <span>{{ sprintError() }}</span>
+      <button type="button" class="link-button" (click)="retrySprints()">Retry sprints</button>
+    </div>
+  }
+  @if (actionError()) {
+    <div class="alert error" role="alert">{{ actionError() }}</div>
+  }
+  @if (actionMessage()) {
+    <p class="alert success" role="status" aria-live="polite">{{ actionMessage() }}</p>
+  }
+
+  <form class="filter-panel" [formGroup]="filters" aria-label="Filter tasks">
+    <div class="filter-field project-filter">
+      <label for="project-filter">Project</label>
+      <select id="project-filter" formControlName="projectId">
+        <option value="">Select project</option>
+        @for (project of projects(); track project.id) {
+          <option [value]="project.id">{{ project.name }} - {{ project.status }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="filter-field">
+      <label for="sprint-filter">Sprint</label>
+      <select id="sprint-filter" formControlName="sprintId">
+        <option value="">All sprints</option>
+        @for (sprint of sprints(); track sprint.id) {
+          <option [value]="sprint.id">{{ sprint.name }} - {{ sprint.status }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="filter-field">
+      <label for="developer-filter">Developer</label>
+      <select id="developer-filter" formControlName="assigneeId">
+        <option value="">All developers</option>
+        @for (developer of developers(); track developer.id) {
+          <option [value]="developer.id">{{ developer.name }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="filter-field">
+      <label for="priority-filter">Priority</label>
+      <select id="priority-filter" formControlName="priority">
+        <option value="">All priorities</option>
+        @for (priority of priorities; track priority) {
+          <option [value]="priority">{{ priority }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="filter-field">
+      <label for="status-filter">Status</label>
+      <select id="status-filter" formControlName="status">
+        <option value="">All statuses</option>
+        @for (status of statuses; track status) {
+          <option [value]="status">{{ status.replace('_', ' ') }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="filter-field search-filter">
+      <label for="task-search">Search</label>
+      <input id="task-search" type="search" formControlName="search" placeholder="Task title or ID">
+    </div>
+
+    <button class="reset-button" type="button" (click)="resetFilters()">Clear filters</button>
+  </form>
+
+  @if (loadingBoard()) {
+    <p class="loading-message" role="status" aria-live="polite">Loading tasks...</p>
+  }
+
+  @if (!loadingProjects() && projects().length === 0 && !projectError()) {
+    <section class="empty-state" aria-labelledby="no-projects-title">
+      <h2 id="no-projects-title">No projects available</h2>
+      <p>Your account does not currently have access to a project.</p>
+    </section>
+  }
+
+  @if (projects().length > 0) {
+    @if (!loadingBoard() && hasNoTasks() && !boardError()) {
+      <section class="empty-state" aria-labelledby="no-tasks-title">
+        <h2 id="no-tasks-title">{{ hasActiveFilters() ? 'No matching tasks' : 'No tasks in this project yet' }}</h2>
+        <p>{{ hasActiveFilters() ? 'Try adjusting or clearing the selected filters.' : 'Tasks for this project will appear here.' }}</p>
+      </section>
+    }
+
+    <div class="board" cdkDropListGroup aria-label="Kanban task columns">
+      @for (column of columns(); track column.status) {
+        <section class="board-column" [attr.aria-labelledby]="'heading-' + column.status">
+          <header class="column-heading">
+            <h2 [id]="'heading-' + column.status">{{ column.label }}</h2>
+            <span class="task-count" [attr.aria-label]="column.count + ' tasks'">{{ column.count }}</span>
+          </header>
+
+          <div
+            class="task-list"
+            cdkDropList
+            [cdkDropListData]="column.status"
+            [cdkDropListEnterPredicate]="canEnterColumn"
+            [attr.aria-label]="column.label + ' tasks'"
+            (cdkDropListDropped)="onDrop($event)">
+            @for (task of column.tasks; track task.id) {
+              <article
+                class="task-card"
+                cdkDrag
+                [cdkDragData]="task"
+                [cdkDragDisabled]="!canChangeStatus(task) || loadingBoard() || isPending(task.id)">
+                <div class="card-topline">
+                  <span class="priority" [ngClass]="'priority-' + task.priority.toLowerCase()">
+                    {{ task.priority }}
+                  </span>
+                  <span class="task-short-id" [title]="task.id">{{ task.id.slice(0, 8) }}</span>
+                </div>
+                <h3>{{ task.title }}</h3>
+                <p class="task-description">{{ task.description }}</p>
+
+                <dl class="task-meta">
+                  <div>
+                    <dt>Developer</dt>
+                    <dd>{{ task.assigneeName }}</dd>
+                  </div>
+                  <div>
+                    <dt>Due</dt>
+                    <dd><span class="due-date">{{ task.dueDate | date: 'mediumDate' }}</span></dd>
+                  </div>
+                  @if (task.sprintName) {
+                    <div>
+                      <dt>Sprint</dt>
+                      <dd>{{ task.sprintName }}</dd>
+                    </div>
+                  }
+                </dl>
+
+                <p class="assignment-state">
+                  Assignment response: <strong>{{ task.assignmentResponseStatus }}</strong>
+                </p>
+
+                @if (canChangeStatus(task)) {
+                  <div class="status-control">
+                    <label [for]="'status-' + task.id">Change status</label>
+                    <select
+                      [id]="'status-' + task.id"
+                      [value]="task.status"
+                      [disabled]="loadingBoard() || isPending(task.id)"
+                      (change)="onStatusSelected(task, $event)">
+                      <option [value]="task.status">{{ task.status.replace('_', ' ') }}</option>
+                      @for (nextStatus of nextStatuses(task); track nextStatus) {
+                        <option [value]="nextStatus">{{ nextStatus.replace('_', ' ') }}</option>
+                      }
+                    </select>
+                  </div>
+                }
+
+                @if (isPending(task.id)) {
+                  <p class="saving-message" role="status" aria-live="polite">Saving status...</p>
+                }
+              </article>
+            }
+          </div>
+        </section>
+      }
+    </div>
+  }
+  }
+</main>

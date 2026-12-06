@@ -1,0 +1,315 @@
+<div class="app-shell" [class.auth-shell]="!authenticated">
+  @if (!authenticated) {
+    <main class="auth-page">
+      <section class="auth-brand-panel">
+        <a class="brand-lockup" href="#" aria-label="NeuroForge Nexus home">
+          <span class="brand-mark">N</span><span>neuroforge<span class="brand-light"> nexus</span></span>
+        </a>
+        <div class="auth-brand-copy">
+          <div class="eyebrow"><span class="live-dot"></span> SOFTWARE DELIVERY, IN SYNC</div>
+          <h1>Build better.<br /><span>Ship smarter.</span></h1>
+          <p>One connected workspace for the people and projects behind your best software.</p>
+        </div>
+        <div class="brand-footer"><span>02</span> Projects, tasks and sprints in one place <span class="brand-line"></span></div>
+      </section>
+      <section class="auth-form-panel">
+        <div class="mobile-brand"><span class="brand-mark">N</span><strong>neuroforge<span class="brand-light"> nexus</span></strong></div>
+        <div class="auth-form-wrap">
+          <div class="auth-heading">
+            <span class="section-kicker">{{ registering ? 'CREATE YOUR ACCOUNT' : 'WELCOME BACK' }}</span>
+            <h2>{{ registering ? 'Join your team.' : 'Good to see you.' }}</h2>
+            <p>{{ registering ? 'Request access to your team’s Nexus workspace.' : 'Sign in to pick up where your team left off.' }}</p>
+          </div>
+          @if (authError) { <div class="alert error-alert" role="alert">{{ authError }}</div> }
+          @if (authSuccess) { <div class="alert success-alert" role="status">{{ authSuccess }}</div> }
+          <form (ngSubmit)="submitAuth()" #authForm="ngForm">
+            @if (registering) {
+              <label class="field-label" for="fullName">Full name</label>
+              <input id="fullName" name="fullName" type="text" placeholder="e.g. Alex Morgan" [(ngModel)]="authData.fullName" required minlength="2" maxlength="120" />
+              <label class="field-label" for="role">I’m joining as</label>
+              <select id="role" name="role" [(ngModel)]="authData.role" required>
+                <option value="PROJECT_MANAGER">Project Manager</option>
+                <option value="DEVELOPER">Developer</option>
+                <option value="TESTER">Tester</option>
+                <option value="DEVOPS_ENGINEER">DevOps Engineer</option>
+              </select>
+            }
+            <label class="field-label" for="email">Work email</label>
+            <input id="email" name="email" type="email" placeholder="you@company.com" [(ngModel)]="authData.email" required email autocomplete="email" maxlength="254" />
+            <label class="field-label" for="password">Password</label>
+            <input id="password" name="password" type="password" placeholder="{{ registering ? '12–72 characters' : 'Your password' }}" [(ngModel)]="authData.password" required [minlength]="registering ? 12 : 1" [maxlength]="72" autocomplete="{{ registering ? 'new-password' : 'current-password' }}" />
+            <button class="button button-primary auth-submit" type="submit" [disabled]="authForm.invalid || busy">
+              {{ busy ? 'Please wait…' : (registering ? 'Create account' : 'Sign in') }}
+              @if (!busy) { <span aria-hidden="true">→</span> }
+            </button>
+          </form>
+          <p class="auth-switch">{{ registering ? 'Already have an account?' : 'New to NeuroForge?' }}
+            <button type="button" class="text-button" (click)="toggleAuthMode()">{{ registering ? 'Sign in' : 'Create an account' }}</button>
+          </p>
+          <div class="auth-note"><span class="lock-icon">⌑</span> Protected with secure, role-based access.</div>
+        </div>
+        <span class="auth-copyright">© 2026 NeuroForge Nexus · Milestone 2</span>
+      </section>
+    </main>
+  } @else {
+    <aside class="sidebar" [class.sidebar-open]="menuOpen">
+      <a class="brand-lockup sidebar-brand" href="#" (click)="navigate('Overview'); $event.preventDefault()">
+        <span class="brand-mark">N</span><span>neuroforge<span class="brand-light"> nexus</span></span>
+      </a>
+      <div class="workspace-switcher">
+        <span class="workspace-icon">NF</span><span class="workspace-meta"><strong>NeuroForge</strong><small>Workspace</small></span><span class="chevron">⌄</span>
+      </div>
+      <div class="side-section-label">WORKSPACE</div>
+      <nav class="side-nav" aria-label="Main navigation">
+        @for (item of navItems; track item.label) {
+          @if (item.roles.includes(user?.role ?? 'DEVELOPER')) {
+            <button class="nav-item" [class.active]="activeView === item.label" (click)="navigate(item.label)">
+              <span class="nav-icon">{{ item.icon }}</span><span>{{ item.label }}</span>
+              @if (item.label === 'Approvals' && pendingCount > 0) { <span class="nav-count">{{ pendingCount }}</span> }
+              @if (item.label === 'Notifications' && unreadCount > 0) { <span class="nav-count">{{ unreadCount }}</span> }
+            </button>
+          }
+        }
+      </nav>
+      <div class="side-bottom">
+        <button class="profile-button" (click)="logout()">
+          <span class="avatar avatar-user">{{ initials(user?.fullName ?? 'User') }}</span>
+          <span class="profile-meta"><strong>{{ user?.fullName }}</strong><small>{{ roleLabel(user?.role ?? '') }}</small></span>
+          <span class="logout-icon" aria-label="Sign out">↗</span>
+        </button>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <button class="mobile-menu" type="button" (click)="menuOpen = !menuOpen" aria-label="Toggle navigation">☰</button>
+        <div class="breadcrumbs"><span>Workspace</span><span class="crumb-separator">/</span><strong>{{ activeView }}</strong></div>
+        <div class="topbar-actions"><span class="topbar-date">{{ todayLabel }}</span>
+          <button class="icon-button notification-button" type="button" aria-label="Notifications" (click)="navigate('Notifications')">♧ @if (unreadCount > 0) { <span class="notification-indicator"></span> }</button>
+          <span class="avatar top-avatar">{{ initials(user?.fullName ?? 'User') }}</span>
+        </div>
+      </header>
+
+      <div class="content-area">
+        @if (loadError) { <div class="alert error-alert page-alert" role="alert">{{ loadError }}</div> }
+        @if (notice) { <div class="alert success-alert page-alert" role="status">{{ notice }}</div> }
+        @if (loading) { <div class="loading-bar" role="status">Refreshing your workspace…</div> }
+
+        @if (activeView === 'Overview') {
+          <section class="page-heading">
+            <div><div class="section-kicker">{{ greeting }}, {{ firstName }} <span class="wave">✦</span></div><h1>{{ overviewTitle }}</h1><p>A clear view of your projects, tasks and team updates.</p></div>
+            @if (canCreateProject) { <button class="button button-primary" (click)="openProjectForm()">＋ <span>New project</span></button> }
+          </section>
+          <section class="stat-grid" aria-label="Workspace statistics">
+            <article class="stat-card"><div class="stat-top"><span class="stat-icon stat-violet">▦</span><span class="stat-trend">Workspace</span></div><div class="stat-value">{{ projects.length }}</div><div class="stat-label">Projects</div></article>
+            <article class="stat-card"><div class="stat-top"><span class="stat-icon stat-blue">☷</span><span class="stat-trend">Across projects</span></div><div class="stat-value">{{ tasks.length }}</div><div class="stat-label">Tasks</div></article>
+            <article class="stat-card"><div class="stat-top"><span class="stat-icon stat-amber">◷</span><span class="stat-trend">Planning</span></div><div class="stat-value">{{ sprints.length }}</div><div class="stat-label">Sprints</div></article>
+            <article class="stat-card"><div class="stat-top"><span class="stat-icon stat-green">♧</span><span class="stat-trend">Unread updates</span></div><div class="stat-value">{{ unreadCount }}</div><div class="stat-label">Notifications</div></article>
+          </section>
+          <section class="dashboard-grid">
+            <article class="panel">
+              <div class="panel-heading"><div><h2>Projects</h2><p>Current work in your workspace</p></div><button class="link-button" (click)="navigate('Projects')">View all →</button></div>
+              @if (projects.length) {
+                <div class="table-wrap"><table><thead><tr><th>PROJECT</th><th>MANAGER</th><th>DATES</th><th>STATUS</th></tr></thead><tbody>
+                  @for (project of projects.slice(0, 5); track project.id; let i = $index) {
+                    <tr><td><div class="project-name"><span [class]="'project-color color-' + (i % 5)"></span><span><strong>{{ project.name }}</strong><small>{{ project.description }}</small></span></div></td><td>{{ project.managerName || '—' }}</td><td>{{ dateLabel(project.startDate) }} – {{ dateLabel(project.expectedEndDate) }}</td><td><span [class]="statusClass(project.status)">{{ label(project.status) }}</span></td></tr>
+                  }
+                </tbody></table></div>
+              } @else { <div class="empty-state"><span class="empty-icon">◫</span><strong>No projects yet</strong><p>Projects you can access will appear here.</p>@if (canCreateProject) { <button class="button button-secondary" (click)="openProjectForm()">Create your first project</button> }</div> }
+            </article>
+            <article class="panel activity-panel">
+              <div class="panel-heading"><div><h2>Recent activity</h2><p>Updates from your workspace</p></div><button class="link-button" (click)="navigate('Notifications')">Inbox →</button></div>
+              @if (notifications.length) { <div class="activity-list">@for (item of notifications.slice(0, 5); track item.id; let i = $index) {
+                <button class="activity-item" type="button" (click)="markRead(item)"><span [class]="'activity-avatar activity-color-' + (i % 4)">{{ initials(item.actorName || 'N') }}</span><span class="activity-copy"><strong>{{ item.title }}</strong><p>{{ item.message }}</p><small>{{ timeAgo(item.createdAt) }}</small></span><span class="activity-dot" [class.unread]="!item.read"></span></button>
+              }</div> } @else { <div class="activity-empty"><span class="empty-icon">◷</span><p>You’re all caught up.<br />New activity will show up here.</p></div> }
+            </article>
+          </section>
+          @if (isAdmin && pendingCount) {
+            <section class="panel team-panel"><div class="panel-heading"><div><h2>People awaiting approval</h2><p>Review new teammates to get them started</p></div><button class="link-button" (click)="navigate('Approvals')">Review requests →</button></div>
+              <div class="people-list">@for (person of pendingUsers.slice(0, 3); track person.id; let i = $index) { <div class="person-row"><span [class]="avatarColor(i)">{{ initials(person.fullName) }}</span><span class="person-meta"><strong>{{ person.fullName }}</strong><small>{{ roleLabel(person.role) }} · {{ person.email }}</small></span><button class="button button-secondary button-small" (click)="reviewUser(person, 'APPROVED')">Approve</button></div> }</div>
+            </section>
+          }
+          @if (user?.role === 'TESTER' || user?.role === 'DEVOPS_ENGINEER') {
+            <div class="capability-note"><strong>{{ user?.role === 'TESTER' ? 'Testing tools' : 'Delivery integrations' }} are not available in this milestone.</strong><span>This workspace exposes only the API-backed project, sprint, task and notification views available to your account.</span></div>
+          }
+        }
+
+        @if (activeView === 'Projects') {
+          <section class="page-heading"><div><div class="section-kicker">DELIVERY AT A GLANCE</div><h1>Projects</h1><p>Keep every initiative moving in the right direction.</p></div>@if (canCreateProject) { <button class="button button-primary" (click)="openProjectForm()">＋ <span>New project</span></button> }</section>
+          <section class="panel full-panel"><div class="panel-heading"><div><h2>All projects</h2><p>{{ projects.length }} projects in your workspace</p></div><input class="search-input" type="search" placeholder="⌕  Search projects" [(ngModel)]="projectQuery" /></div>
+            @if (filteredProjects.length) { <div class="project-card-list">@for (project of filteredProjects; track project.id) {
+              <article class="project-card"><div class="project-card-top"><div><div class="project-card-title"><span class="project-color color-{{ $index % 5 }}"></span><h3>{{ project.name }}</h3><span [class]="statusClass(project.status)">{{ label(project.status) }}</span></div><p>{{ project.description }}</p></div><div class="project-meta"><span>Manager</span><strong>{{ project.managerName || '—' }}</strong><span>Dates</span><strong>{{ dateLabel(project.startDate) }} – {{ dateLabel(project.expectedEndDate) }}</strong></div></div>
+                @if (assignmentPending(project)) { <div class="row-actions"><span class="muted">Project invitation awaiting your response</span><button class="button button-primary button-small" (click)="respondToProject(project, 'ACCEPTED')">Accept</button><button class="button button-quiet button-small" (click)="respondToProject(project, 'DECLINED')">Decline</button></div> }
+                @if (isAdmin || isManager) { <div class="project-workflow"><label>Status <select [value]="project.status" [disabled]="isManager && project.assignmentStatus !== 'ACCEPTED'" (change)="changeProjectStatus(project, $any($event.target).value)">@for (status of projectStatusOptions(project); track status) { <option [value]="status">{{ label(status) }}</option> }</select></label>
+                  @if (isAdmin && approvedManagers.length) { <label>Manager <select [value]="''" (change)="assignManager(project, $event)"><option value="">Reassign manager…</option>@for (manager of approvedManagers; track manager.id) { <option [value]="manager.id">{{ manager.fullName }}</option> }</select></label> }
+                  <label class="member-id-field">Add developer <select [(ngModel)]="projectMemberId"><option value="">Select a known developer</option>@for (developer of knownDevelopers; track developer.id) { <option [value]="developer.id">{{ developer.name }}</option> }</select></label><button class="button button-secondary button-small" [disabled]="!projectMemberId" (click)="addMember(project)">Add member</button>
+                  <label class="member-id-field">Remove developer <select [(ngModel)]="projectRemoveMemberId"><option value="">Select a known developer</option>@for (developer of knownDevelopers; track developer.id) { <option [value]="developer.id">{{ developer.name }}</option> }</select></label><button class="button button-quiet button-small" [disabled]="!projectRemoveMemberId" (click)="removeMember(project, projectRemoveMemberId)">Remove member</button>
+                  <button class="button button-secondary button-small" (click)="openProjectEdit(project)">Edit</button>@if (canDeleteProject(project)) { <button class="button button-quiet button-small" (click)="deleteProject(project)">Archive</button> }
+                </div><p class="api-note">The API has no project-members list endpoint. Only developers known from admin users or visible task context are selectable; project membership is verified by the backend.</p> }
+              </article>
+            }</div> } @else { <div class="empty-state"><span class="empty-icon">◫</span><strong>{{ projectQuery ? 'No matching projects' : 'A clean slate' }}</strong><p>{{ projectQuery ? 'Try another search.' : 'Projects will show up here once they are assigned or created.' }}</p></div> }
+          </section>
+        }
+
+        @if (activeView === 'Approvals' && isAdmin) {
+          <section class="page-heading"><div><div class="section-kicker">YOUR TEAM, YOUR CALL</div><h1>Access requests</h1><p>Review applications and welcome the right people to your workspace.</p></div><span class="heading-counter">{{ pendingCount }} waiting</span></section>
+          <section class="panel full-panel"><div class="panel-heading"><div><h2>Pending requests</h2><p>New accounts need your approval before signing in</p></div><input class="search-input" type="search" placeholder="⌕  Search people" [(ngModel)]="userQuery" /></div>
+            @if (filteredUsers.length) { <div class="table-wrap"><table><thead><tr><th>PERSON</th><th>ROLE</th><th>ACCOUNT STATUS</th><th>REQUESTED</th><th>ACTION</th></tr></thead><tbody>
+              @for (person of filteredUsers; track person.id; let i = $index) { @if (person.accountStatus === 'PENDING') {
+                <tr><td><div class="table-person"><span [class]="avatarColor(i)">{{ initials(person.fullName) }}</span><span><strong>{{ person.fullName }}</strong><small>{{ person.email }}</small></span></div></td><td>{{ roleLabel(person.role) }}</td><td><span [class]="statusClass(person.accountStatus)">{{ label(person.accountStatus) }}</span></td><td>{{ timeAgo(person.createdAt) }}</td><td><div class="row-actions"><button class="button button-primary button-small" (click)="reviewUser(person, 'APPROVED')">Approve</button><button class="button button-quiet button-small" (click)="reviewUser(person, 'REJECTED')">Decline</button></div></td></tr>
+              } }
+            </tbody></table></div> } @else { <div class="empty-state"><span class="empty-icon success-empty">✓</span><strong>All caught up</strong><p>No access requests are waiting for review.</p></div> }
+          </section>
+        }
+
+        @if (activeView === 'Users' && isAdmin) {
+          <section class="page-heading"><div><div class="section-kicker">YOUR WORKSPACE, AT A GLANCE</div><h1>People</h1><p>Manage account status and workspace roles.</p></div></section>
+          <section class="panel full-panel"><div class="panel-heading"><div><h2>All users</h2><p>{{ users.length }} registered accounts</p></div><input class="search-input" type="search" placeholder="⌕  Search people" [(ngModel)]="userQuery" /></div>
+            @if (filteredUsers.length) { <div class="table-wrap"><table><thead><tr><th>PERSON</th><th>ROLE</th><th>ACCOUNT STATUS</th><th>ACTION</th></tr></thead><tbody>
+              @for (person of filteredUsers; track person.id; let i = $index) { <tr><td><div class="table-person"><span [class]="avatarColor(i)">{{ initials(person.fullName) }}</span><span><strong>{{ person.fullName }}</strong><small>{{ person.email }}</small></span></div></td><td><select [value]="person.role" (change)="setUserRole(person, $event)">@for (role of allRoles; track role) { <option [value]="role">{{ roleLabel(role) }}</option> }</select></td><td><span [class]="statusClass(person.accountStatus)">{{ label(person.accountStatus) }}</span></td><td>@if (canSuspend(person)) { <button class="button button-quiet button-small" (click)="reviewUser(person, 'SUSPENDED')">Suspend</button> } @else { <span class="muted">—</span> }</td></tr> }
+            </tbody></table></div> } @else { <div class="empty-state"><strong>No people found</strong><p>Try a different search term.</p></div> }
+          </section>
+        }
+
+        @if (activeView === 'Tasks' && (isAdmin || isManager)) {
+          <section class="page-heading"><div><div class="section-kicker">THE DETAILS THAT MOVE WORK FORWARD</div><h1>Tasks</h1><p>Assignment response and workflow status are tracked separately.</p></div><button class="button button-primary" (click)="openTaskForm()">＋ <span>Assign task</span></button></section>
+          <section class="panel full-panel"><div class="panel-heading"><div><h2>All tasks</h2><p>{{ tasks.length }} tasks available to your account</p></div></div>
+            @if (tasks.length) { <div class="table-wrap"><table><thead><tr><th>TASK</th><th>PROJECT</th><th>ASSIGNEE</th><th>PRIORITY</th><th>DUE</th><th>WORK STATUS</th><th>ASSIGNMENT</th><th>ACTION</th></tr></thead><tbody>
+              @for (task of tasks; track task.id) { <tr><td><strong>{{ task.title }}</strong><small class="cell-subtitle">{{ task.description }}</small></td><td>{{ task.projectName }}</td><td>{{ task.assigneeName }}</td><td>{{ task.priority }}</td><td>{{ dateLabel(task.dueDate) }}</td><td><span [class]="statusClass(task.status)">{{ label(task.status) }}</span></td><td><span [class]="statusClass(task.assignmentResponseStatus)">{{ label(task.assignmentResponseStatus) }}</span></td><td><div class="row-actions"><button class="text-button" (click)="showHistory(task)">History</button><button class="text-button" (click)="openTaskEdit(task)">Edit</button><select class="compact-select" [value]="task.assigneeId" (change)="reassignTask(task, $event)" aria-label="Reassign task">@for (developer of taskAssignees; track developer.id) { <option [value]="developer.id">{{ developer.name }}</option> }</select><button class="button button-quiet button-small" (click)="archiveTask(task)">Archive</button></div></td></tr> }
+            </tbody></table></div> } @else { <div class="empty-state"><span class="empty-icon">☷</span><strong>No tasks to show</strong><p>Create a task for a project and assign it to a known developer.</p><button class="button button-secondary" (click)="openTaskForm()">Create a task</button></div> }
+          </section>
+        }
+
+        @if (activeView === 'My tasks' && user?.role === 'DEVELOPER') {
+          <section class="page-heading"><div><div class="section-kicker">YOUR NEXT MOVE</div><h1>My tasks</h1><p>Review assignment responses and track your work.</p></div></section>
+          <section class="panel full-panel"><div class="panel-heading"><div><h2>Assigned to me</h2><p>{{ tasks.length }} visible tasks</p></div></div>
+            @if (tasks.length) { <div class="task-list">@for (task of tasks; track task.id) { <article class="task-row"><span [class]="'task-priority priority-' + task.priority.toLowerCase()"></span><div class="task-details"><div class="task-title-line"><strong>{{ task.title }}</strong><span [class]="statusClass(task.status)">{{ label(task.status) }}</span></div><p>{{ task.description }}</p><div class="task-meta"><span>◫ {{ task.projectName }}</span><span>◷ Due {{ dateLabel(task.dueDate) }}</span><span>{{ task.priority }} priority</span><span>Assignment: {{ label(task.assignmentResponseStatus) }}</span></div></div>@if (task.assignmentResponseStatus === 'PENDING') { <div class="row-actions"><button class="button button-primary button-small" (click)="respondToTask(task, 'ACCEPTED')">Accept</button><button class="button button-quiet button-small" (click)="respondToTask(task, 'DECLINED')">Decline</button></div> }</article> }</div> } @else { <div class="empty-state"><span class="empty-icon">✓</span><strong>No tasks assigned yet</strong><p>Tasks assigned to your account will appear here.</p></div> }
+          </section>
+        }
+
+        @if (activeView === 'Sprints') {
+          @if (canReadSprints) {
+          <section class="page-heading"><div><div class="section-kicker">PLAN THE NEXT ITERATION</div><h1>Sprints</h1><p>Review sprint scope and progress from the project API.</p></div>@if (isAdmin || isManager) { <button class="button button-primary" (click)="openSprintForm()">＋ <span>New sprint</span></button> }</section>
+          @if (sprints.length) {
+            <section class="sprint-layout">
+              <div class="panel sprint-list"><div class="panel-heading"><div><h2>All sprints</h2><p>{{ sprints.length }} sprints</p></div></div>
+                @for (sprint of sprints; track sprint.id) { <button class="sprint-choice" [class.selected]="selectedSprintId === sprint.id" (click)="selectSprint(sprint)"><span><strong>{{ sprint.name }}</strong><small>{{ sprint.projectName }} · {{ dateLabel(sprint.startDate) }} – {{ dateLabel(sprint.endDate) }}</small></span><span [class]="statusClass(sprint.status)">{{ label(sprint.status) }}</span></button> }
+              </div>
+              @if (selectedSprint; as sprint) {
+                <article class="panel sprint-detail"><div class="panel-heading"><div><span class="section-kicker">{{ sprint.projectName }}</span><h2>{{ sprint.name }}</h2><p>{{ sprint.goal || sprint.description || 'No sprint goal supplied.' }}</p></div><div class="row-actions"><select [value]="sprint.status" (change)="changeSprintStatus(sprint, $event)" [disabled]="!(isAdmin || isManager)"><option value="PLANNED">Planned</option><option value="ACTIVE">Active</option><option value="COMPLETED">Completed</option></select>@if (isAdmin || isManager) { <button class="button button-secondary button-small" (click)="openSprintEdit(sprint)">Edit</button><button class="button button-quiet button-small" (click)="archiveSprint(sprint)">Archive</button> }</div></div>
+                  <div class="sprint-metrics"><div><strong>{{ sprintProgress.completionPercentage }}%</strong><span>Complete</span></div><div><strong>{{ sprintProgress.completedTasks }}</strong><span>Completed</span></div><div><strong>{{ sprintProgress.remainingTasks }}</strong><span>Remaining</span></div><div><strong>{{ sprintProgress.totalTasks }}</strong><span>Total tasks</span></div></div>
+                  <div class="progress-track sprint-progress"><span [style.width.%]="sprintProgress.completionPercentage"></span></div>
+                  @if (isAdmin || isManager) { <div class="sprint-add-task"><label for="sprint-task">Add task to sprint</label><select id="sprint-task" [(ngModel)]="sprintTaskId"><option value="">Choose an unassigned task</option>@for (task of tasks; track task.id) { @if (!task.sprintId) { <option [value]="task.id">{{ task.title }} · {{ task.projectName }}</option> } }</select><button class="button button-secondary button-small" [disabled]="!sprintTaskId || busy" (click)="addTaskToSprint()">Add task</button></div> }
+                  <h3 class="subheading">Sprint tasks</h3>
+                  @if (sprintTasks.length) { <div class="task-list">@for (task of sprintTasks; track task.id) { <article class="task-row compact-task"><span [class]="'task-priority priority-' + task.priority.toLowerCase()"></span><div class="task-details"><strong>{{ task.title }}</strong><p>{{ task.assigneeName }} · {{ label(task.status) }}</p></div>@if (isAdmin || isManager) { <button class="button button-quiet button-small" (click)="removeTaskFromSprint(task)">Remove</button> }</article> }</div> } @else { <p class="inline-empty">No tasks are assigned to this sprint.</p> }
+                </article>
+              }
+            </section>
+          } @else { <section class="panel"><div class="empty-state"><span class="empty-icon">◷</span><strong>No sprints available</strong><p>Sprints will appear here when the API returns them for your account.</p>@if (isAdmin || isManager) { <button class="button button-secondary" (click)="openSprintForm()">Create a sprint</button> }</div></section> }
+          } @else {
+            <div class="capability-note"><strong>Sprints are not enabled for this role.</strong><span>The backend sprint API supports administrators, project managers and developers.</span></div>
+          }
+        }
+
+        @if (activeView === 'Kanban') {
+          @if (canReadTasks) {
+            <app-kanban-board />
+          } @else {
+            <div class="capability-note"><strong>Kanban is not enabled for this role.</strong><span>The backend task listing and sprint APIs support administrators, project managers and developers; notifications remain available.</span></div>
+          }
+        }
+
+        @if (activeView === 'Notifications') {
+          <section class="page-heading"><div><div class="section-kicker">STAY IN THE LOOP</div><h1>Notifications</h1><p>Important updates from across your workspace.</p></div></section>
+          <section class="panel full-panel"><div class="panel-heading"><div><h2>Your inbox</h2><p>{{ unreadCount }} unread notifications</p></div></div>
+            @if (notifications.length) { <div class="notification-list">@for (item of notifications; track item.id) {
+          <button
+            class="notification-row"
+            [class.notification-unread]="!item.read"
+            type="button"
+            (click)="markRead(item)"
+          >
+            <span class="notification-mark">
+              {{ item.read ? '✓' : '•' }}
+            </span>
+
+            <span class="notification-copy">
+              <strong>{{ item.title }}</strong>
+
+              <span class="notification-message">
+                {{ item.message }}
+              </span>
+
+              <small>
+                {{ item.actorName || 'NeuroForge' }} · {{ timeAgo(item.createdAt) }}
+
+                @if (item.taskTitle) {
+                  <span> · Task: {{ item.taskTitle }}</span>
+                }
+
+                @if (item.sprintName) {
+                  <span> · Sprint: {{ item.sprintName }}</span>
+                }
+              </small>
+            </span>
+
+            <span class="notification-action">
+              {{ item.read ? 'Read' : 'Mark read' }}
+            </span>
+          </button>
+                      }
+          </div> } @else { <div class="empty-state"><span class="empty-icon">♧</span><strong>No notifications</strong><p>Updates about your projects and tasks will appear here.</p></div> }
+          </section>
+          <p class="api-note">Notifications can be marked read individually. The API does not provide a mark-all or acknowledgement endpoint.</p>
+        }
+      </div>
+    </main>
+  }
+
+  @if (showProjectForm) {
+    <div class="modal-backdrop" (click)="closeModals()"><section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="project-title" (click)="$event.stopPropagation()">
+      <button class="modal-close" type="button" aria-label="Close dialog" (click)="closeModals()">×</button><span class="section-kicker">A NEW CHAPTER</span><h2 id="project-title">{{ editingProjectId ? 'Edit project' : 'Create a project' }}</h2><p class="modal-intro">Set the direction. Your team will take it from here.</p>
+      <form (ngSubmit)="createProject()" #projectForm="ngForm">
+        <label class="field-label" for="projectName">Project name</label><input id="projectName" name="projectName" type="text" maxlength="140" [(ngModel)]="projectData.name" required minlength="2" />
+        <label class="field-label" for="projectDescription">Description</label><textarea id="projectDescription" name="projectDescription" rows="3" maxlength="4000" [(ngModel)]="projectData.description" required></textarea>
+        <div class="form-row"><div><label class="field-label" for="startDate">Start date</label><input id="startDate" name="startDate" type="date" [(ngModel)]="projectData.startDate" required /></div><div><label class="field-label" for="expectedEndDate">Expected end date</label><input id="expectedEndDate" name="expectedEndDate" type="date" [min]="projectData.startDate" [(ngModel)]="projectData.expectedEndDate" required /></div></div>
+        @if (!editingProjectId) { <label class="field-label" for="managerId">Project manager</label><select id="managerId" name="managerId" [(ngModel)]="projectData.managerId" required><option value="" disabled>Select an approved manager</option>@for (manager of approvedManagers; track manager.id) { <option [value]="manager.id">{{ manager.fullName }}</option> }</select>
+        @if (!approvedManagers.length) { <p class="api-note">No approved project managers are returned by the admin user endpoint.</p> } }
+        <div class="modal-actions"><button class="button button-quiet" type="button" (click)="closeModals()">Cancel</button><button class="button button-primary" type="submit" [disabled]="projectForm.invalid || busy">{{ busy ? 'Saving…' : (editingProjectId ? 'Save changes' : 'Create project') }}</button></div>
+      </form>
+    </section></div>
+  }
+  @if (showTaskForm) {
+    <div class="modal-backdrop" (click)="closeModals()"><section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="task-title" (click)="$event.stopPropagation()">
+      <button class="modal-close" type="button" aria-label="Close dialog" (click)="closeModals()">×</button><span class="section-kicker">BREAK IT INTO STEPS</span><h2 id="task-title">{{ editingTaskId ? 'Edit task' : 'Assign a task' }}</h2><p class="modal-intro">Provide the details used by the task API.</p>
+      <form (ngSubmit)="createTask()" #taskForm="ngForm">
+        @if (!editingTaskId) { <label class="field-label" for="taskProject">Project</label><select id="taskProject" name="taskProject" [(ngModel)]="taskData.projectId" required><option value="" disabled>Select an accessible project</option>@for (project of assignableProjects; track project.id) { <option [value]="project.id">{{ project.name }}</option> }</select> }
+        <label class="field-label" for="taskName">Task name</label><input id="taskName" name="taskName" type="text" maxlength="160" [(ngModel)]="taskData.title" required minlength="2" />
+        <label class="field-label" for="taskDescription">Description</label><textarea id="taskDescription" name="taskDescription" rows="3" maxlength="4000" [(ngModel)]="taskData.description" required></textarea>
+        <div class="form-row">@if (!editingTaskId) { <div><label class="field-label" for="assigneeId">Assign to</label><select id="assigneeId" name="assigneeId" [(ngModel)]="taskData.assigneeId" required><option value="" disabled>Select a known developer</option>@for (developer of taskAssignees; track developer.id) { <option [value]="developer.id">{{ developer.name }}</option> }</select></div> }<div><label class="field-label" for="priority">Priority</label><select id="priority" name="priority" [(ngModel)]="taskData.priority"><option>MEDIUM</option><option>LOW</option><option>HIGH</option><option>CRITICAL</option></select></div></div>
+        @if (!editingTaskId) { <p class="api-note">No developer directory endpoint exists. Admins can choose from approved users; project managers see developers from the selected project’s tasks. The backend requires assignees to be approved project members.</p> }
+        <div class="form-row"><div><label class="field-label" for="taskStartDate">Start date</label><input id="taskStartDate" name="taskStartDate" type="date" [min]="projectForTask?.startDate" [max]="projectForTask?.expectedEndDate" [(ngModel)]="taskData.startDate" required /></div><div><label class="field-label" for="taskDueDate">Due date</label><input id="taskDueDate" name="taskDueDate" type="date" [min]="taskData.startDate || projectForTask?.startDate" [max]="projectForTask?.expectedEndDate" [(ngModel)]="taskData.dueDate" required /></div></div>
+        <div class="modal-actions"><button class="button button-quiet" type="button" (click)="closeModals()">Cancel</button><button class="button button-primary" type="submit" [disabled]="taskForm.invalid || busy || (!editingTaskId && !taskAssignees.length)">{{ busy ? 'Saving…' : (editingTaskId ? 'Save changes' : 'Assign task') }}</button></div>
+      </form>
+    </section></div>
+  }
+  @if (showSprintForm) {
+    <div class="modal-backdrop" (click)="closeModals()"><section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="sprint-title" (click)="$event.stopPropagation()">
+      <button class="modal-close" type="button" aria-label="Close dialog" (click)="closeModals()">×</button><span class="section-kicker">PLAN AN ITERATION</span><h2 id="sprint-title">{{ editingSprintId ? 'Edit sprint' : 'Create a sprint' }}</h2><p class="modal-intro">Sprint scope and dates are recorded with your project.</p>
+      <form (ngSubmit)="createSprint()" #sprintForm="ngForm">
+        @if (!editingSprintId) { <label class="field-label" for="sprintProject">Project</label><select id="sprintProject" name="sprintProject" [(ngModel)]="sprintData.projectId" required><option value="" disabled>Select a project</option>@for (project of assignableProjects; track project.id) { <option [value]="project.id">{{ project.name }}</option> }</select> }
+        <label class="field-label" for="sprintName">Sprint name</label><input id="sprintName" name="sprintName" type="text" maxlength="140" [(ngModel)]="sprintData.name" required />
+        <label class="field-label" for="sprintGoal">Goal</label><input id="sprintGoal" name="sprintGoal" type="text" maxlength="1000" [(ngModel)]="sprintData.goal" />
+        <label class="field-label" for="sprintDescription">Description</label><textarea id="sprintDescription" name="sprintDescription" rows="3" maxlength="4000" [(ngModel)]="sprintData.description"></textarea>
+        <div class="form-row"><div><label class="field-label" for="sprintStart">Start date</label><input id="sprintStart" name="sprintStart" type="date" [(ngModel)]="sprintData.startDate" required /></div><div><label class="field-label" for="sprintEnd">End date</label><input id="sprintEnd" name="sprintEnd" type="date" [min]="sprintData.startDate" [(ngModel)]="sprintData.endDate" required /></div></div>
+        <div class="modal-actions"><button class="button button-quiet" type="button" (click)="closeModals()">Cancel</button><button class="button button-primary" type="submit" [disabled]="sprintForm.invalid || busy">{{ busy ? 'Saving…' : (editingSprintId ? 'Save changes' : 'Create sprint') }}</button></div>
+      </form>
+    </section></div>
+  }
+  @if (historyTaskTitle) {
+    <div class="modal-backdrop" (click)="closeHistory()"><section class="modal-card history-card" role="dialog" aria-modal="true" aria-labelledby="history-title" (click)="$event.stopPropagation()">
+      <button class="modal-close" type="button" aria-label="Close dialog" (click)="closeHistory()">×</button><span class="section-kicker">AUDIT TRAIL</span><h2 id="history-title">Task history</h2><p class="modal-intro">{{ historyTaskTitle }}</p>
+      @if (taskHistory.length) { <div class="history-list">@for (event of taskHistory; track event.id) { <article><strong>{{ label(event.eventType) }}</strong><p>{{ event.actorName }} · {{ timeAgo(event.occurredAt) }}</p><small>{{ event.previousValue || '—' }} → {{ event.newValue || '—' }}</small></article> }</div> } @else { <p class="inline-empty">No history entries are available for this task.</p> }
+    </section></div>
+  }
+</div>

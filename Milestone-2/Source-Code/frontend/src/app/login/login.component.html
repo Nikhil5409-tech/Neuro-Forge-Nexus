@@ -1,0 +1,47 @@
+<main class="login-page">
+  <section class="login-card" aria-labelledby="login-title">
+    <p class="eyebrow">NeuroForge Nexus - Milestone 2</p>
+    <h1 id="login-title">Sign in</h1>
+    <p class="intro">Use your approved Milestone 2 account to access project tasks.</p>
+
+    @if (errorMessage()) {
+      <p class="error-message" role="alert">{{ errorMessage() }}</p>
+    }
+
+    <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <div class="form-field">
+        <label for="email">Email</label>
+        <input
+          id="email"
+          type="email"
+          formControlName="email"
+          autocomplete="username"
+          [attr.aria-invalid]="form.controls.email.invalid && form.controls.email.touched"
+          [attr.aria-describedby]="form.controls.email.invalid && form.controls.email.touched ? 'email-help' : null">
+        @if (form.controls.email.invalid && form.controls.email.touched) {
+          <span class="field-error" id="email-help">Enter a valid email address.</span>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="password">Password</label>
+        <input
+          id="password"
+          type="password"
+          formControlName="password"
+          autocomplete="current-password"
+          [attr.aria-invalid]="form.controls.password.invalid && form.controls.password.touched"
+          [attr.aria-describedby]="form.controls.password.invalid && form.controls.password.touched ? 'password-help' : null">
+        @if (form.controls.password.invalid && form.controls.password.touched) {
+          <span class="field-error" id="password-help">Password is required.</span>
+        }
+      </div>
+
+      <button type="submit" [disabled]="submitting()">
+        {{ submitting() ? 'Signing in...' : 'Sign in' }}
+      </button>
+    </form>
+
+    <p class="security-note">Account roles and project permissions are enforced by the backend.</p>
+  </section>
+</main>

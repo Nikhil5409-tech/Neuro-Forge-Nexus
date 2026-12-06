@@ -1,0 +1,147 @@
+package com.neuroforge.nexus.project;
+
+import com.neuroforge.nexus.api.dto.ProjectRequest;
+import com.neuroforge.nexus.api.dto.ProjectAssignmentHistoryResponse;
+import com.neuroforge.nexus.api.dto.ProjectAssignmentResponseRequest;
+import com.neuroforge.nexus.api.dto.ProjectManagerRequest;
+import com.neuroforge.nexus.api.dto.ProjectMemberRequest;
+import com.neuroforge.nexus.api.dto.ProjectMemberResponse;
+import com.neuroforge.nexus.api.dto.ProjectResponse;
+import com.neuroforge.nexus.api.dto.ProjectUpdateRequest;
+import com.neuroforge.nexus.api.dto.ProjectWorkspaceStatusRequest;
+import com.neuroforge.nexus.api.dto.SprintResponse;
+import com.neuroforge.nexus.sprint.SprintService;
+import com.neuroforge.nexus.sprint.SprintStatus;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api/projects")
+public class ProjectController {
+    private final ProjectService projects;
+    private final SprintService sprints;
+
+    public ProjectController(ProjectService projects, SprintService sprints) {
+        this.projects = projects;
+        this.sprints = sprints;
+    }
+
+    @GetMapping
+    public List<ProjectResponse> list() {
+        return projects.visibleProjects();
+    }
+
+    @GetMapping("/{projectId}")
+    public ProjectResponse get(@PathVariable UUID projectId) {
+        return projects.get(projectId);
+    }
+
+    @PutMapping("/{projectId}")
+    public ProjectResponse update(
+            @PathVariable UUID projectId,
+            @Valid @RequestBody ProjectUpdateRequest request
+    ) {
+        return projects.update(projectId, request);
+    }
+
+    @PatchMapping("/{projectId}/status")
+    public ProjectResponse updateWorkspaceStatus(
+            @PathVariable UUID projectId,
+            @Valid @RequestBody ProjectWorkspaceStatusRequest request
+    ) {
+        return projects.updateWorkspaceStatus(projectId, request.status());
+    }
+
+    @DeleteMapping("/{projectId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void archive(@PathVariable UUID projectId) {
+        projects.archive(projectId);
+    }
+
+    @GetMapping("/{projectId}/sprints")
+    public Page<SprintResponse> sprints(
+            @PathVariable UUID projectId,
+            @RequestParam(required = false) SprintStatus status,
+            @RequestParam(required = false) String search,
+            @PageableDefault(size = 20, sort = "startDate", direction = Sort.Direction.DESC) Pageable pageable
+    ) {
+        return sprints.list(projectId, status, search, pageable);
+    }
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public ProjectResponse create(@Valid @RequestBody ProjectRequest request) {
+        return projects.create(request);
+    }
+
+    @PatchMapping("/{projectId}/acknowledge")
+    public ProjectResponse acknowledge(@PathVariable UUID projectId) {
+        return projects.acknowledge(projectId);
+    }
+
+    @PatchMapping("/{projectId}/assignment-response")
+    public ProjectResponse respondToAssignment(
+            @PathVariable UUID projectId,
+            @Valid @RequestBody ProjectAssignmentResponseRequest request
+    ) {
+        return projects.respondToAssignment(projectId, request.decision());
+    }
+
+    @PutMapping("/{projectId}/manager")
+    public ProjectResponse reassignManager(
+            @PathVariable UUID projectId,
+            @Valid @RequestBody ProjectManagerRequest request
+    ) {
+        return projects.reassignManager(projectId, request.managerId());
+    }
+
+    @PatchMapping("/{projectId}/manager")
+    public ProjectResponse reassignManagerPatch(
+            @PathVariable UUID projectId,
+            @Valid @RequestBody ProjectManagerRequest request
+    ) {
+        return projects.reassignManager(projectId, request.managerId());
+    }
+
+    @GetMapping("/{projectId}/members")
+    public List<ProjectMemberResponse> members(@PathVariable UUID projectId) {
+        return projects.members(projectId);
+    }
+
+    @PostMapping("/{projectId}/members")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ProjectMemberResponse addMember(
+            @PathVariable UUID projectId,
+            @Valid @RequestBody ProjectMemberRequest request
+    ) {
+        return projects.addMember(projectId, request.userId());
+    }
+
+    @DeleteMapping("/{projectId}/members/{userId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void removeMember(@PathVariable UUID projectId, @PathVariable UUID userId) {
+        projects.removeMember(projectId, userId);
+    }
+
+    @GetMapping("/{projectId}/assignment-history")
+    public List<ProjectAssignmentHistoryResponse> assignmentHistory(@PathVariable UUID projectId) {
+        return projects.assignmentHistory(projectId);
+    }
+}

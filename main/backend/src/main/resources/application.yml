@@ -1,0 +1,39 @@
+server:
+  port: ${PORT:8080}
+  error:
+    include-message: never
+
+spring:
+  application:
+    name: neuroforge-nexus-api
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/neuroforge
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        format_sql: true
+        default_schema: neuroforge_unified
+  flyway:
+    enabled: true
+    locations: filesystem:${NEUROFORGE_MIGRATIONS_DIR:../database/migrations}
+    schemas: neuroforge_unified
+    default-schema: neuroforge_unified
+    create-schemas: true
+    clean-disabled: true
+    validate-on-migrate: true
+
+app:
+  jwt:
+    secret: ${JWT_SECRET}
+    expiration-ms: ${JWT_EXPIRATION_MS:3600000}
+  cors:
+    allowed-origin: ${CORS_ALLOWED_ORIGIN:http://localhost:4200}
+  admin:
+    email: ${NEUROFORGE_ADMIN_EMAIL:}
+    password: ${NEUROFORGE_ADMIN_PASSWORD:}
+    full-name: ${NEUROFORGE_ADMIN_NAME:Workspace Administrator}

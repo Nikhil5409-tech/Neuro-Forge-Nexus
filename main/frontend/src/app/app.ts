@@ -1,0 +1,871 @@
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { catchError, forkJoin, Observable, of } from 'rxjs';
+import { ApiService, LoginResponse, NotificationItem, ProjectTask, TaskPriority, User } from './api.service';
+import {
+  ProjectAssignmentHistory,
+  ProjectMember,
+  ProjectWorkspaceStatus,
+  Sprint,
+  SprintProgress,
+  SprintStatus,
+  TaskHistory,
+  WorkflowTaskStatus,
+  WorkspaceProject,
+  WorkspaceRole,
+  WorkspaceTask,
+} from './workspace.models';
+import { allowedNextStatuses, canTransitionTask, groupTasksByStatus } from './task-board';
+
+type Role = WorkspaceRole;
+type Stat = { label: string; value: number | string; icon: string; color: string; trend: string };
+
+@Component({
+  imports: [FormsModule],
+  selector: 'app-root',
+  styleUrl: './app.css',
+  templateUrl: './app.html',
+})
+export class App implements OnInit {
+  private readonly api = inject(ApiService);
+  private readonly changeDetector = inject(ChangeDetectorRef);
+
+  authenticated = false;
+  registering = false;
+  busy = false;
+  menuOpen = false;
+  activeView = 'Overview';
+  authError = '';
+  authSuccess = '';
+  loadError = '';
+  modalError = '';
+  notice = '';
+  currentUser: User | null = null;
+  users: User[] = [];
+  pendingUsers: User[] = [];
+  developers: User[] = [];
+  managers: User[] = [];
+  projects: WorkspaceProject[] = [];
+  tasks: ProjectTask[] = [];
+  workspaceTasks: WorkspaceTask[] = [];
+  sprints: Sprint[] = [];
+  notifications: NotificationItem[] = [];
+  projectMembers: Record<string, ProjectMember[]> = {};
+  projectHistory: ProjectAssignmentHistory[] = [];
+  taskHistory: TaskHistory[] = [];
+  historyTaskTitle = '';
+  historyProjectName = '';
+  selectedSprintId = '';
+  activeSprintProgress: SprintProgress | null = null;
+  activeSprintTasks: WorkspaceTask[] = [];
+  projectQuery = '';
+  userQuery = '';
+  developerQuery = '';
+  kanbanProjectId = '';
+  kanbanSearch = '';
+  showProjectForm = false;
+  showTaskForm = false;
+  showSprintForm = false;
+  showTaskHistory = false;
+  showProjectHistory = false;
+  editingProjectId = '';
+  editingTaskId = '';
+  editingSprintId = '';
+  projectMemberId = '';
+  projectRemoveMemberId = '';
+  sprintTaskId = '';
+
+  authData = { fullName: '', email: '', password: '', role: 'DEVELOPER' as Exclude<Role, 'ADMIN'>, skills: '' };
+  projectData = { name: '', description: '', startDate: '', deadline: '', managerId: '' };
+  taskData = { projectId: '', title: '', description: '', assigneeId: '', priority: 'MEDIUM' as TaskPriority, startDate: '', deadline: '' };
+  sprintData = { projectId: '', name: '', goal: '', description: '', startDate: '', endDate: '' };
+  readonly allRoles: Exclude<Role, 'ADMIN'>[] = ['PROJECT_MANAGER', 'DEVELOPER', 'TESTER', 'DEVOPS_ENGINEER'];
+
+  readonly navigation = [
+    { label: 'Overview', icon: '◫', roles: ['ADMIN', 'PROJECT_MANAGER', 'DEVELOPER', 'TESTER', 'DEVOPS_ENGINEER'] },
+    { label: 'Projects', icon: '▦', roles: ['ADMIN', 'PROJECT_MANAGER', 'DEVELOPER', 'TESTER', 'DEVOPS_ENGINEER'] },
+    { label: 'Approvals', icon: '✓', roles: ['ADMIN'] },
+    { label: 'Users', icon: '♙', roles: ['ADMIN'] },
+    { label: 'Team', icon: '♧', roles: ['ADMIN', 'PROJECT_MANAGER'] },
+    { label: 'Tasks', icon: '☷', roles: ['ADMIN', 'PROJECT_MANAGER'] },
+    { label: 'Kanban', icon: '▤', roles: ['ADMIN', 'PROJECT_MANAGER', 'DEVELOPER'] },
+    { label: 'My tasks', icon: '↗', roles: ['DEVELOPER'] },
+    { label: 'Sprints', icon: '◷', roles: ['ADMIN', 'PROJECT_MANAGER', 'DEVELOPER'] },
+    { label: 'Notifications', icon: '♧', roles: ['ADMIN', 'PROJECT_MANAGER', 'DEVELOPER', 'TESTER', 'DEVOPS_ENGINEER'] },
+  ];
+
+  readonly deliverySections = ['Repositories', 'Build status', 'Deployments', 'CI/CD pipelines', 'Monitoring'];
+  readonly testingSections = ['Test plans', 'Execution history', 'Quality insights'];
+
+  get firstName(): string {
+    return this.currentUser?.fullName.split(' ')[0] ?? 'there';
+  }
+
+  get greeting(): string {
+    const hour = new Date().getHours();
+    return hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+  }
+
+  get todayLabel(): string {
+    return new Intl.DateTimeFormat('en', { weekday: 'short', month: 'short', day: 'numeric' }).format(new Date());
+  }
+
+  get canCreateProject(): boolean {
+    return this.currentUser?.role === 'ADMIN';
+  }
+
+  get canAssignTasks(): boolean {
+    return this.currentUser?.role === 'PROJECT_MANAGER' && this.projects.some((project) => project.acknowledged || project.assignmentStatus === 'ACCEPTED');
+  }
+
+  get canCreateWorkspaceTask(): boolean {
+    return this.canAssignTasks;
+  }
+
+  get assignableProjects(): WorkspaceProject[] {
+    return this.projects.filter((project) => project.acknowledged || project.assignmentStatus === 'ACCEPTED');
+  }
+
+  get canReadWorkspaceTasks(): boolean {
+    return ['ADMIN', 'PROJECT_MANAGER', 'DEVELOPER'].includes(this.currentUser?.role ?? '');
+  }
+
+  get canReadSprints(): boolean {
+    return this.canReadWorkspaceTasks;
+  }
+
+  get isAdmin(): boolean {
+    return this.currentUser?.role === 'ADMIN';
+  }
+
+  get isManager(): boolean {
+    return this.currentUser?.role === 'PROJECT_MANAGER';
+  }
+
+  get pendingCount(): number {
+    return this.pendingUsers.length;
+  }
+
+  get unreadCount(): number {
+    return this.notifications.filter((item) => !item.read).length;
+  }
+
+  get unreadProjectCount(): number {
+    return this.notifications.filter((item) => !item.read && item.eventType?.startsWith('PROJECT_')).length;
+  }
+
+  get unreadTaskCount(): number {
+    return this.notifications.filter((item) => !item.read && item.taskId != null).length;
+  }
+
+  get selectedTaskProject(): WorkspaceProject | undefined {
+    return this.projects.find((project) => project.id === this.taskData.projectId);
+  }
+
+  get taskBoardColumns() {
+    return groupTasksByStatus(this.kanbanTasks);
+  }
+
+  get kanbanTasks(): WorkspaceTask[] {
+    const query = this.kanbanSearch.trim().toLowerCase();
+    return this.workspaceTasks.filter((task) =>
+      (!this.kanbanProjectId || task.projectId === this.kanbanProjectId)
+      && (!query || `${task.title} ${task.description} ${task.projectName} ${task.assigneeName}`.toLowerCase().includes(query)));
+  }
+
+  get selectedSprint(): Sprint | undefined {
+    return this.sprints.find((sprint) => sprint.id === this.selectedSprintId);
+  }
+
+  get sprintProgress(): SprintProgress | Sprint | null {
+    return this.activeSprintProgress ?? this.selectedSprint ?? null;
+  }
+
+  get knownDevelopers(): Array<{ id: string; fullName: string; skills: string[] }> {
+    const known = new Map<string, { id: string; fullName: string; skills: string[] }>();
+    for (const developer of this.developers) {
+      known.set(developer.id, { id: developer.id, fullName: developer.fullName, skills: developer.skills });
+    }
+    for (const task of this.workspaceTasks) {
+      if (!known.has(task.assigneeId)) {
+        known.set(task.assigneeId, { id: task.assigneeId, fullName: task.assigneeName, skills: [] });
+      }
+    }
+    return [...known.values()].sort((first, second) => first.fullName.localeCompare(second.fullName));
+  }
+
+  get selectableSprintTasks(): WorkspaceTask[] {
+    return this.workspaceTasks.filter((task) => task.projectId === this.selectedSprint?.projectId && !task.sprintId);
+  }
+
+  get overviewTitle(): string {
+    switch (this.currentUser?.role) {
+      case 'ADMIN': return 'Here’s your workspace.';
+      case 'PROJECT_MANAGER': return 'Let’s move work forward.';
+      case 'DEVELOPER': return 'Ready for your next build?';
+      case 'TESTER': return 'Quality starts here.';
+      case 'DEVOPS_ENGINEER': return 'Your delivery pulse.';
+      default: return 'Your workspace.';
+    }
+  }
+
+  get overviewSubtitle(): string {
+    switch (this.currentUser?.role) {
+      case 'ADMIN': return 'A clear view of your people, projects and progress.';
+      case 'PROJECT_MANAGER': return 'A little clarity for everything you’re coordinating.';
+      case 'DEVELOPER': return 'Your assignments and team updates, all in one place.';
+      case 'TESTER': return 'Your workspace is ready. Testing tools are on the roadmap.';
+      case 'DEVOPS_ENGINEER': return 'Your workspace is ready. Delivery integrations are on the roadmap.';
+      default: return 'A calm, connected view of your work.';
+    }
+  }
+
+  get stats(): Stat[] {
+    const role = this.currentUser?.role;
+    if (role === 'ADMIN') {
+      return [
+        { label: 'Registered users', value: this.users.length, icon: '♙', color: 'stat-violet', trend: 'Workspace' },
+        { label: 'Active projects', value: this.projects.filter((project) => this.projectStatus(project) !== 'COMPLETED').length, icon: '◫', color: 'stat-blue', trend: 'In progress' },
+        { label: 'Pending approvals', value: this.pendingUsers.length, icon: '◷', color: 'stat-amber', trend: this.pendingUsers.length ? 'Needs review' : 'All caught up' },
+        { label: 'Tasks in motion', value: this.tasks.filter((task) => ['ACCEPTED', 'IN_PROGRESS'].includes(task.status)).length, icon: '↗', color: 'stat-green', trend: 'Across projects' },
+      ];
+    }
+    if (role === 'PROJECT_MANAGER') {
+      return [
+        { label: 'My projects', value: this.projects.length, icon: '◫', color: 'stat-violet', trend: 'Assigned to you' },
+        { label: 'Open tasks', value: this.tasks.filter((task) => !['COMPLETED', 'REJECTED'].includes(task.status)).length, icon: '☷', color: 'stat-blue', trend: 'Across projects' },
+        { label: 'Awaiting response', value: this.tasks.filter((task) => task.status === 'ASSIGNED').length, icon: '◷', color: 'stat-amber', trend: 'From your team' },
+        { label: 'Team developers', value: this.developers.length, icon: '♧', color: 'stat-green', trend: 'Available teammates' },
+      ];
+    }
+    return [
+      { label: 'My projects', value: this.projects.length, icon: '◫', color: 'stat-violet', trend: 'You’re part of' },
+      { label: role === 'DEVELOPER' ? 'My assignments' : 'Team tasks', value: this.currentUser?.role === 'DEVELOPER' ? this.tasks.length : this.tasks.length, icon: '☷', color: 'stat-blue', trend: role === 'DEVELOPER' ? 'Assigned to you' : 'Across projects' },
+      { label: 'Notifications', value: this.unreadCount, icon: '♧', color: 'stat-amber', trend: 'Unread updates' },
+      { label: 'Workspace status', value: 'Active', icon: '✓', color: 'stat-green', trend: 'You’re all set' },
+    ];
+  }
+
+  get filteredProjects(): WorkspaceProject[] {
+    const query = this.projectQuery.trim().toLowerCase();
+    return this.projects.filter((project) => `${project.name} ${project.description} ${project.managerName ?? ''}`.toLowerCase().includes(query));
+  }
+
+  get filteredPendingUsers(): User[] {
+    const query = this.userQuery.trim().toLowerCase();
+    return this.pendingUsers.filter((user) => `${user.fullName} ${user.email} ${user.role} ${user.skills.join(' ')}`.toLowerCase().includes(query));
+  }
+
+  get filteredUsers(): User[] {
+    const query = this.userQuery.trim().toLowerCase();
+    return this.users.filter((user) => `${user.fullName} ${user.email} ${user.role} ${user.status}`.toLowerCase().includes(query));
+  }
+
+  get filteredDevelopers(): User[] {
+    const query = this.developerQuery.trim().toLowerCase();
+    return this.developers.filter((user) => `${user.fullName} ${user.skills.join(' ')}`.toLowerCase().includes(query));
+  }
+
+  ngOnInit(): void {
+    if (this.api.hasToken()) {
+      this.api.me().subscribe({
+        next: (user) => {
+          this.setSessionUser(user);
+          this.loadWorkspace();
+        },
+        error: () => {
+          this.api.clearToken();
+          this.changeDetector.markForCheck();
+        },
+      });
+    }
+  }
+
+  toggleAuthMode(): void {
+    this.registering = !this.registering;
+    this.authError = '';
+    this.authSuccess = '';
+  }
+
+  submitAuth(): void {
+    this.busy = true;
+    this.authError = '';
+    this.authSuccess = '';
+    if (this.registering) {
+      const request = {
+        fullName: this.authData.fullName.trim(),
+        email: this.authData.email.trim(),
+        password: this.authData.password,
+        role: this.authData.role,
+        skills: this.authData.role === 'DEVELOPER'
+          ? this.authData.skills.split(',').map((skill) => skill.trim()).filter(Boolean)
+          : [],
+      };
+      this.api.register(request).subscribe({
+        next: () => {
+          this.busy = false;
+          this.authSuccess = 'Your request is in. An admin will review your account before you can sign in.';
+          this.registering = false;
+          this.authData.password = '';
+          this.changeDetector.markForCheck();
+        },
+        error: (error: unknown) => this.handleAuthError(error),
+      });
+      return;
+    }
+    this.api.login({ email: this.authData.email.trim(), password: this.authData.password }).subscribe({
+      next: (response: LoginResponse) => {
+        this.api.setToken(response.token);
+        this.setSessionUser(response.user);
+        this.authData.password = '';
+        this.busy = false;
+        this.changeDetector.markForCheck();
+        this.loadWorkspace();
+      },
+      error: (error: unknown) => this.handleAuthError(error),
+    });
+  }
+
+  navigate(view: string): void {
+    this.activeView = view;
+    this.menuOpen = false;
+    this.notice = '';
+  }
+
+  refreshWorkspace(): void {
+    this.loadWorkspace();
+  }
+
+  logout(): void {
+    this.api.clearToken();
+    this.authenticated = false;
+    this.currentUser = null;
+    this.users = [];
+    this.projects = [];
+    this.tasks = [];
+    this.workspaceTasks = [];
+    this.sprints = [];
+    this.notifications = [];
+    this.projectMembers = {};
+    this.projectHistory = [];
+    this.taskHistory = [];
+    this.activeSprintTasks = [];
+    this.activeSprintProgress = null;
+    this.selectedSprintId = '';
+    this.pendingUsers = [];
+    this.developers = [];
+    this.managers = [];
+    this.authData = { fullName: '', email: '', password: '', role: 'DEVELOPER', skills: '' };
+    this.activeView = 'Overview';
+  }
+
+  openProjectForm(): void {
+    this.modalError = '';
+    this.editingProjectId = '';
+    this.projectData = { name: '', description: '', startDate: '', deadline: '', managerId: '' };
+    this.showProjectForm = true;
+  }
+
+  openProjectEdit(project: WorkspaceProject): void {
+    this.modalError = '';
+    this.editingProjectId = project.id;
+    this.busy = true;
+    this.api.project(project.id).subscribe({
+      next: (detail) => {
+        this.busy = false;
+        this.projectData = {
+          name: detail.name,
+          description: detail.description,
+          startDate: detail.startDate,
+          deadline: detail.expectedEndDate ?? detail.deadline,
+          managerId: '',
+        };
+        this.showProjectForm = true;
+        this.changeDetector.markForCheck();
+      },
+      error: (error: unknown) => this.handleWorkspaceError(error, 'Project details could not be loaded.'),
+    });
+  }
+
+  openTaskForm(): void {
+    this.modalError = '';
+    this.editingTaskId = '';
+    this.taskData = { projectId: '', title: '', description: '', assigneeId: '', priority: 'MEDIUM', startDate: '', deadline: '' };
+    this.showTaskForm = true;
+  }
+
+  openTaskEdit(task: WorkspaceTask): void {
+    this.modalError = '';
+    this.editingTaskId = task.id;
+    this.taskData = {
+      projectId: task.projectId,
+      title: task.title,
+      description: task.description,
+      assigneeId: task.assigneeId,
+      priority: task.priority,
+      startDate: task.startDate,
+      deadline: task.dueDate,
+    };
+    this.showTaskForm = true;
+  }
+
+  openSprintForm(): void {
+    this.modalError = '';
+    this.editingSprintId = '';
+    this.sprintData = { projectId: '', name: '', goal: '', description: '', startDate: '', endDate: '' };
+    this.showSprintForm = true;
+  }
+
+  openSprintEdit(sprint: Sprint): void {
+    this.modalError = '';
+    this.editingSprintId = sprint.id;
+    this.sprintData = {
+      projectId: sprint.projectId,
+      name: sprint.name,
+      goal: sprint.goal ?? '',
+      description: sprint.description ?? '',
+      startDate: sprint.startDate,
+      endDate: sprint.endDate,
+    };
+    this.showSprintForm = true;
+  }
+
+  closeModals(): void {
+    this.showProjectForm = false;
+    this.showTaskForm = false;
+    this.showSprintForm = false;
+    this.modalError = '';
+    this.editingProjectId = '';
+    this.editingTaskId = '';
+    this.editingSprintId = '';
+  }
+
+  createProject(): void {
+    const { name, description, startDate, deadline, managerId } = this.projectData;
+    const request = this.editingProjectId
+      ? this.api.updateProject(this.editingProjectId, {
+        name: name.trim(), description, startDate, expectedEndDate: deadline,
+      })
+      : this.api.createProject({ name: name.trim(), description, startDate, deadline, managerId });
+    this.perform(request, this.editingProjectId ? 'Project updated.' : 'Project created.');
+  }
+
+  createTask(): void {
+    const { projectId, title, description, assigneeId, priority, startDate, deadline } = this.taskData;
+    const request = this.editingTaskId
+      ? this.api.updateWorkspaceTask(this.editingTaskId, {
+        title: title.trim(), description, priority, startDate, dueDate: deadline,
+      })
+      : this.api.createTask({
+        projectId, title: title.trim(), description, assigneeId, priority, deadline, startDate,
+      });
+    this.perform(request, this.editingTaskId ? 'Task updated.' : 'Task assigned.');
+  }
+
+  createSprint(): void {
+    const { projectId, name, goal, description, startDate, endDate } = this.sprintData;
+    const request = this.editingSprintId
+      ? this.api.updateSprint(this.editingSprintId, { name: name.trim(), goal, description, startDate, endDate })
+      : this.api.createSprint({ projectId, name: name.trim(), goal, description, startDate, endDate });
+    this.perform(request, this.editingSprintId ? 'Sprint updated.' : 'Sprint created.');
+  }
+
+  reviewUser(user: User, status: 'APPROVED' | 'REJECTED'): void {
+    this.api.updateUserStatus(user.id, status).subscribe({
+      next: () => {
+        this.notice = `${user.fullName} ${status === 'APPROVED' ? 'approved' : 'declined'}.`;
+        this.changeDetector.markForCheck();
+        this.loadWorkspace();
+      },
+      error: (error: unknown) => this.setLoadError(error, 'Could not update this account.'),
+    });
+  }
+
+  suspendUser(user: User): void {
+    this.api.updateUserStatus(user.id, 'SUSPENDED').subscribe({
+      next: () => {
+        this.notice = `${user.fullName} suspended. They can no longer sign in or use the workspace.`;
+        this.changeDetector.markForCheck();
+        this.loadWorkspace();
+      },
+      error: (error: unknown) => this.setLoadError(error, 'Could not suspend this account.'),
+    });
+  }
+
+  canSuspendUser(user: User): boolean {
+    return user.role !== 'ADMIN' && user.status === 'APPROVED';
+  }
+
+  setUserRole(user: User, event: Event): void {
+    if (!(event.target instanceof HTMLSelectElement)) return;
+    const role = event.target.value as Role;
+    if (role === 'ADMIN' || !this.allRoles.includes(role) || role === user.role) return;
+    this.perform(this.api.updateUserRole(user.id, role), `${user.fullName}’s role updated.`);
+  }
+
+  respondToTask(task: ProjectTask, status: 'ACCEPTED' | 'REJECTED'): void {
+    this.api.respondToTask(task.id, status).subscribe({
+      next: () => {
+        this.notice = status === 'ACCEPTED' ? 'Task accepted. Your project manager has been notified.' : 'Task declined. Your project manager has been notified.';
+        this.changeDetector.markForCheck();
+        this.loadWorkspace();
+      },
+      error: (error: unknown) => this.setLoadError(error, 'Could not update this task.'),
+    });
+  }
+
+  respondToWorkspaceTask(task: WorkspaceTask, decision: 'ACCEPTED' | 'DECLINED'): void {
+    this.perform(this.api.respondToWorkspaceTask(task.id, decision), `Task ${decision.toLowerCase()}.`);
+  }
+
+  changeTaskWorkflowStatus(task: WorkspaceTask, status: WorkflowTaskStatus): void {
+    if (!canTransitionTask(task, status, this.currentUser?.role as Role | undefined)) return;
+    this.perform(this.api.changeTaskStatus(task.id, status), `“${task.title}” moved to ${this.statusLabel(status)}.`);
+  }
+
+  allowedTaskStatuses(task: WorkspaceTask): WorkflowTaskStatus[] {
+    return allowedNextStatuses(task, this.currentUser?.role as Role | undefined);
+  }
+
+  archiveTask(task: WorkspaceTask): void {
+    if (window.confirm(`Archive “${task.title}”?`)) {
+      this.perform(this.api.archiveTask(task.id), `“${task.title}” archived.`);
+    }
+  }
+
+  reassignTask(task: WorkspaceTask, event: Event): void {
+    if (!(event.target instanceof HTMLSelectElement) || !event.target.value || event.target.value === task.assigneeId) return;
+    this.perform(this.api.reassignTask(task.id, event.target.value), `“${task.title}” reassigned.`);
+  }
+
+  acknowledgeProject(project: WorkspaceProject): void {
+    this.api.acknowledgeProject(project.id).subscribe({
+      next: (updated) => {
+        this.projects = this.projects.map((item) => item.id === project.id ? updated : item);
+        this.notice = `You’ve acknowledged ${project.name}.`;
+        this.changeDetector.markForCheck();
+      },
+      error: (error: unknown) => this.setLoadError(error, 'Could not acknowledge this project.'),
+    });
+  }
+
+  assignmentPending(project: WorkspaceProject): boolean {
+    return this.isManager && project.assignmentStatus === 'ASSIGNED';
+  }
+
+  respondToProject(project: WorkspaceProject, decision: 'ACCEPTED' | 'DECLINED'): void {
+    this.perform(this.api.respondToProject(project.id, decision), `Project invitation ${decision.toLowerCase()}.`);
+  }
+
+  projectStatus(project: WorkspaceProject): ProjectWorkspaceStatus {
+    return project.workspaceStatus ?? 'PLANNED';
+  }
+
+  changeProjectStatus(project: WorkspaceProject, status: ProjectWorkspaceStatus): void {
+    this.perform(this.api.updateProjectStatus(project.id, status), `Project status changed to ${this.statusLabel(status)}.`);
+  }
+
+  assignProjectManager(project: WorkspaceProject, event: Event): void {
+    if (!(event.target instanceof HTMLSelectElement) || !event.target.value) return;
+    this.perform(this.api.assignProjectManager(project.id, event.target.value), 'Project manager reassigned.');
+  }
+
+  canDeleteProject(project: WorkspaceProject): boolean {
+    return this.isAdmin && this.projectStatus(project) === 'COMPLETED';
+  }
+
+  deleteProject(project: WorkspaceProject): void {
+    if (this.canDeleteProject(project) && window.confirm(`Delete “${project.name}”? This action cannot be undone.`)) {
+      this.perform(this.api.deleteProject(project.id), 'Project deleted.');
+    }
+  }
+
+  loadProjectMembers(projectId: string): void {
+    this.api.projectMembers(projectId).subscribe({
+      next: (members) => {
+        this.projectMembers = { ...this.projectMembers, [projectId]: members };
+        this.changeDetector.markForCheck();
+      },
+      error: (error: unknown) => this.setLoadError(error, 'Project members could not be loaded.'),
+    });
+  }
+
+  addMember(project: WorkspaceProject): void {
+    const userId = this.projectMemberId.trim();
+    if (!userId) return;
+    this.perform(this.api.addProjectMember(project.id, userId), 'Member added to project.', () => this.loadProjectMembers(project.id));
+    this.projectMemberId = '';
+  }
+
+  removeMember(project: WorkspaceProject, userId: string): void {
+    if (!userId.trim()) return;
+    this.perform(this.api.removeProjectMember(project.id, userId), 'Member removed from project.', () => this.loadProjectMembers(project.id));
+    this.projectRemoveMemberId = '';
+  }
+
+  showProjectAssignmentHistory(project: WorkspaceProject): void {
+    this.historyProjectName = project.name;
+    this.projectHistory = [];
+    this.showProjectHistory = true;
+    this.api.projectAssignmentHistory(project.id).subscribe({
+      next: (history) => {
+        this.projectHistory = history;
+        this.changeDetector.markForCheck();
+      },
+      error: (error: unknown) => this.setLoadError(error, 'Project assignment history could not be loaded.'),
+    });
+  }
+
+  closeProjectAssignmentHistory(): void {
+    this.showProjectHistory = false;
+    this.projectHistory = [];
+    this.historyProjectName = '';
+  }
+
+  showTaskHistoryFor(task: WorkspaceTask): void {
+    this.historyTaskTitle = task.title;
+    this.taskHistory = [];
+    this.showTaskHistory = true;
+    this.api.taskHistory(task.id).subscribe({
+      next: (history) => {
+        this.taskHistory = history;
+        this.changeDetector.markForCheck();
+      },
+      error: (error: unknown) => this.setLoadError(error, 'Task history could not be loaded.'),
+    });
+  }
+
+  closeTaskHistory(): void {
+    this.showTaskHistory = false;
+    this.taskHistory = [];
+    this.historyTaskTitle = '';
+  }
+
+  selectSprint(sprint: Sprint): void {
+    this.selectedSprintId = sprint.id;
+    this.sprintTaskId = '';
+    this.loadSprintDetail(sprint.id);
+  }
+
+  changeSprintStatus(sprint: Sprint, event: Event): void {
+    if (!(event.target instanceof HTMLSelectElement)) return;
+    const status = event.target.value as SprintStatus;
+    if (!['PLANNED', 'ACTIVE', 'COMPLETED'].includes(status)) return;
+    this.perform(this.api.updateSprintStatus(sprint.id, status), 'Sprint status updated.');
+  }
+
+  addTaskToSprint(): void {
+    if (!this.selectedSprintId || !this.sprintTaskId) return;
+    this.perform(this.api.addTaskToSprint(this.selectedSprintId, this.sprintTaskId), 'Task added to sprint.');
+    this.sprintTaskId = '';
+  }
+
+  removeTaskFromSprint(task: WorkspaceTask): void {
+    if (!this.selectedSprintId) return;
+    this.perform(this.api.removeTaskFromSprint(this.selectedSprintId, task.id), 'Task removed from sprint.');
+  }
+
+  archiveSprint(sprint: Sprint): void {
+    if (window.confirm(`Archive “${sprint.name}”?`)) {
+      this.perform(this.api.archiveSprint(sprint.id), 'Sprint archived.');
+    }
+  }
+
+  markRead(item: NotificationItem): void {
+    if (item.read) return;
+    this.api.markNotificationRead(item.id).subscribe({
+      next: () => {
+        item.read = true;
+        this.changeDetector.markForCheck();
+      },
+      error: (error: unknown) => this.setLoadError(error, 'Could not update this notification.'),
+    });
+  }
+
+  markAllRead(): void {
+    this.api.markAllNotificationsRead().subscribe({
+      next: () => {
+        this.notifications = this.notifications.map((item) => ({ ...item, read: true }));
+        this.changeDetector.markForCheck();
+      },
+      error: (error: unknown) => this.setLoadError(error, 'Could not update notifications.'),
+    });
+  }
+
+  initials(name: string): string {
+    return name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0].toUpperCase()).join('');
+  }
+
+  roleLabel(role: string): string {
+    return ({ ADMIN: 'Administrator', PROJECT_MANAGER: 'Project Manager', DEVELOPER: 'Developer', TESTER: 'Tester', DEVOPS_ENGINEER: 'DevOps Engineer' } as Record<string, string>)[role] ?? role;
+  }
+
+  statusLabel(status: string): string {
+    return status.replaceAll('_', ' ').toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase());
+  }
+
+  statusClass(status: string): string {
+    return `status-pill status-${status.toLowerCase().replaceAll('_', '-')}`;
+  }
+
+  dateLabel(value?: string): string {
+    if (!value) return '—';
+    const date = new Date(`${value.slice(0, 10)}T00:00:00`);
+    return Number.isNaN(date.getTime()) ? '—' : new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', year: 'numeric' }).format(date);
+  }
+
+  timeAgo(value: string): string {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return '';
+    const minutes = Math.max(0, Math.floor((Date.now() - date.getTime()) / 60000));
+    if (minutes < 1) return 'Just now';
+    if (minutes < 60) return `${minutes}m ago`;
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return `${hours}h ago`;
+    const days = Math.floor(hours / 24);
+    return days < 7 ? `${days}d ago` : this.dateLabel(value);
+  }
+
+  avatarColor(index: number): string {
+    return `avatar avatar-color-${index % 5}`;
+  }
+
+  activityColor(index: number): string {
+    return `activity-avatar activity-color-${index % 4}`;
+  }
+
+  private setSessionUser(user: User): void {
+    this.currentUser = user;
+    this.authenticated = true;
+    this.authError = '';
+    this.changeDetector.markForCheck();
+  }
+
+  private loadWorkspace(): void {
+    this.loadError = '';
+    const role = this.currentUser?.role;
+    const ownerId = this.currentUser?.id;
+    if (!ownerId) return;
+    const safe = <T>(request: Observable<T>, fallback: T, message: string): Observable<T> =>
+      request.pipe(catchError((error: unknown) => {
+        if (this.currentUser?.id === ownerId && !this.loadError) this.loadError = this.errorMessage(error, message);
+        return of(fallback);
+      }));
+    const userRequest = role === 'ADMIN'
+      ? safe(this.api.users(), [] as User[], 'The administrator user list could not be loaded.')
+      : of([] as User[]);
+    const developerRequest = ['ADMIN', 'PROJECT_MANAGER'].includes(role ?? '')
+      ? safe(this.api.developers(), [] as User[], 'The developer directory could not be loaded.')
+      : of([] as User[]);
+    forkJoin({
+      projects: safe(this.api.projects(), [] as WorkspaceProject[], 'Projects could not be loaded.'),
+      tasks: safe(this.api.tasks(), [] as ProjectTask[], 'Tasks could not be loaded.'),
+      workspaceTasks: this.canReadWorkspaceTasks
+        ? safe(this.api.workspaceTasks(), [] as WorkspaceTask[], 'Workspace tasks could not be loaded.')
+        : of([] as WorkspaceTask[]),
+      sprints: this.canReadSprints
+        ? safe(this.api.sprints(), [] as Sprint[], 'Sprints could not be loaded.')
+        : of([] as Sprint[]),
+      notifications: safe(this.api.notifications(), [] as NotificationItem[], 'Notifications could not be loaded.'),
+      users: userRequest,
+      developers: developerRequest,
+    }).subscribe({
+      next: ({ projects, tasks, workspaceTasks, sprints, notifications, users, developers }) => {
+        if (this.currentUser?.id !== ownerId) return;
+        this.projects = projects;
+        this.tasks = tasks;
+        this.workspaceTasks = workspaceTasks;
+        this.sprints = sprints;
+        this.notifications = notifications;
+        this.users = users;
+        this.pendingUsers = this.users.filter((user) => user.status === 'PENDING');
+        this.developers = developers;
+        this.managers = this.users.filter((user) => user.role === 'PROJECT_MANAGER' && user.status === 'APPROVED');
+        if (!this.selectedSprintId || !this.sprints.some((sprint) => sprint.id === this.selectedSprintId)) {
+          this.selectedSprintId = this.sprints[0]?.id ?? '';
+        }
+        this.changeDetector.markForCheck();
+        if (this.selectedSprintId && this.canReadSprints) this.loadSprintDetail(this.selectedSprintId);
+      },
+      error: (error: unknown) => {
+        if (this.currentUser?.id === ownerId) {
+          this.setLoadError(error, 'Workspace data could not be loaded. Check your connection and try again.');
+        }
+      },
+    });
+  }
+
+  private loadSprintDetail(sprintId: string): void {
+    this.activeSprintProgress = null;
+    this.activeSprintTasks = [];
+    this.api.sprint(sprintId).subscribe({
+      next: (detail) => {
+        if (this.selectedSprintId !== sprintId) return;
+        this.sprints = this.sprints.map((item) => item.id === sprintId ? detail : item);
+        this.changeDetector.markForCheck();
+      },
+      error: (error: unknown) => this.setLoadError(error, 'Sprint details could not be loaded.'),
+    });
+    this.api.sprintProgress(sprintId).subscribe({
+      next: (progress) => {
+        if (this.selectedSprintId === sprintId) {
+          this.activeSprintProgress = progress;
+          this.changeDetector.markForCheck();
+        }
+      },
+      error: (error: unknown) => this.setLoadError(error, 'Sprint progress could not be loaded.'),
+    });
+    this.api.sprintTasks(sprintId).subscribe({
+      next: (tasks) => {
+        if (this.selectedSprintId === sprintId) {
+          this.activeSprintTasks = tasks;
+          this.changeDetector.markForCheck();
+        }
+      },
+      error: (error: unknown) => this.setLoadError(error, 'Sprint tasks could not be loaded.'),
+    });
+  }
+
+  private perform(request: Observable<unknown>, message: string, afterSuccess?: () => void): void {
+    this.busy = true;
+    this.notice = '';
+    request.subscribe({
+      next: () => {
+        this.busy = false;
+        this.notice = message;
+        this.closeModals();
+        afterSuccess?.();
+        this.changeDetector.markForCheck();
+        this.loadWorkspace();
+      },
+      error: (error: unknown) => this.handleWorkspaceError(error, 'The requested change could not be saved.'),
+    });
+  }
+
+  private handleWorkspaceError(error: unknown, fallback: string): void {
+    this.busy = false;
+    const message = this.errorMessage(error, fallback);
+    if (this.showProjectForm || this.showTaskForm || this.showSprintForm) this.modalError = message;
+    else this.loadError = message;
+    this.changeDetector.markForCheck();
+  }
+
+  private handleAuthError(error: unknown): void {
+    this.busy = false;
+    this.authError = this.errorMessage(error, 'Something went wrong. Please try again.');
+    this.changeDetector.markForCheck();
+  }
+
+  private setLoadError(error: unknown, fallback: string): void {
+    this.loadError = this.errorMessage(error, fallback);
+    this.changeDetector.markForCheck();
+  }
+
+  private errorMessage(error: unknown, fallback: string): string {
+    if (typeof error === 'object' && error !== null && 'error' in error) {
+      const body = (error as { error?: { message?: unknown } }).error;
+      if (typeof body?.message === 'string') return body.message;
+    }
+    return fallback;
+  }
+}

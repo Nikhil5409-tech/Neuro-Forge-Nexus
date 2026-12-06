@@ -1,0 +1,39 @@
+server:
+  port: ${M2_PORT:8081}
+  error:
+    include-message: never
+
+spring:
+  application:
+    name: neuroforge-nexus-milestone2-api
+  datasource:
+    url: ${M2_DB_URL}
+    username: ${M2_DB_USERNAME}
+    password: ${M2_DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        default_schema: milestone2
+        format_sql: true
+  flyway:
+    enabled: true
+    default-schema: milestone2
+    schemas: milestone2
+    locations: classpath:db/migration
+    create-schemas: false
+    validate-on-migrate: true
+
+app:
+  jwt:
+    secret: ${M2_JWT_SECRET}
+    expiration-ms: ${M2_JWT_EXPIRATION_MS:3600000}
+  cors:
+    allowed-origin: ${M2_CORS_ALLOWED_ORIGIN:http://localhost:4200}
+  bootstrap:
+    admin:
+      email: ${M2_BOOTSTRAP_ADMIN_EMAIL}
+      password: ${M2_BOOTSTRAP_ADMIN_PASSWORD}
+      full-name: ${M2_BOOTSTRAP_ADMIN_NAME}
