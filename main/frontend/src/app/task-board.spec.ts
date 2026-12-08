@@ -15,6 +15,7 @@ describe('workspace task board', () => {
     createdById: 'manager-1',
     createdByName: 'PM One',
     priority: 'HIGH',
+    storyPoints: 3,
     status,
     assignmentResponseStatus,
     startDate: '2026-12-01',
