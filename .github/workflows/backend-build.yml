@@ -1,32 +1,23 @@
 
 name: NeuroForge Nexus Backend Build
 
-# Run automatically when code is pushed
-# to master or a pull request targets master.
 on:
   push:
     branches:
       - master
 
-  pull_request:
-    branches:
-      - master
-
-# Read-only repository access.
 permissions:
   contents: read
 
 jobs:
   backend-build:
     name: Build Spring Boot Backend
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Windows, X64]
 
     steps:
-      # Step 1: Download repository source code
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      # Step 2: Install Java 21
       - name: Set up Java 21
         uses: actions/setup-java@v4
         with:
@@ -35,7 +26,61 @@ jobs:
           cache: maven
           cache-dependency-path: main/backend/pom.xml
 
-      # Step 3: Build the backend
-      - name: Build Backend
+      - name: Report Build and Run Maven Tests
+        shell: powershell
+        env:
+          CICD_WEBHOOK_SECRET: ${{ secrets.CICD_WEBHOOK_SECRET }}
         working-directory: main/backend
-        run: mvn -B -ntp clean verify
+        run: |
+          $ErrorActionPreference = "Stop"
+
+          $apiUrl = "http://localhost:8080/api/cicd/builds"
+          $headers = @{
+            "X-CICD-SECRET" = $env:CICD_WEBHOOK_SECRET
+          }
+
+          $startedAt = [DateTime]::UtcNow.ToString("o")
+
+          $startBody = @{
+            workflowName = "NeuroForge Nexus Backend Build"
+            repository = $env:GITHUB_REPOSITORY
+            branch = $env:GITHUB_REF_NAME
+            commitSha = $env:GITHUB_SHA
+            runId = [long]$env:GITHUB_RUN_ID
+            runAttempt = [int]$env:GITHUB_RUN_ATTEMPT
+            triggerEvent = $env:GITHUB_EVENT_NAME
+            runUrl = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"
+            startedAt = $startedAt
+          } | ConvertTo-Json -Depth 5
+
+          Invoke-RestMethod -Uri "$apiUrl/start" -Method Post -Headers $headers -ContentType "application/json" -Body $startBody
+
+          $status = "SUCCESS"
+          $errorSummary = $null
+
+          try {
+            mvn -B -ntp clean verify
+
+            if ($LASTEXITCODE -ne 0) {
+              throw "Maven build failed with exit code $LASTEXITCODE"
+            }
+          }
+          catch {
+            $status = "FAILURE"
+            $errorSummary = $_.Exception.Message
+          }
+
+          $completeBody = @{
+            repository = $env:GITHUB_REPOSITORY
+            runId = [long]$env:GITHUB_RUN_ID
+            runAttempt = [int]$env:GITHUB_RUN_ATTEMPT
+            status = $status
+            completedAt = [DateTime]::UtcNow.ToString("o")
+            errorSummary = $errorSummary
+          } | ConvertTo-Json -Depth 5
+
+          Invoke-RestMethod -Uri "$apiUrl/complete" -Method Post -Headers $headers -ContentType "application/json" -Body $completeBody
+
+          if ($status -eq "FAILURE") {
+            exit 1
+          }
