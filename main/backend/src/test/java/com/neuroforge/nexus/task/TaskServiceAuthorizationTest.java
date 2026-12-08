@@ -115,7 +115,7 @@ class TaskServiceAuthorizationTest {
 
         DomainException error = assertThrows(DomainException.class, () -> taskService.create(new TaskRequest(
                 projectId, "Task", "Description", UUID.randomUUID(), Priority.MEDIUM,
-                LocalDate.now().plusDays(1), null
+                LocalDate.now().plusDays(1), null, 3
         )));
 
         assertEquals(403, error.getStatus().value());
@@ -137,7 +137,7 @@ class TaskServiceAuthorizationTest {
 
         DomainException error = assertThrows(DomainException.class, () -> taskService.create(new TaskRequest(
                 projectId, "Task", "Description", UUID.randomUUID(), Priority.MEDIUM,
-                LocalDate.now().plusDays(1), null
+                LocalDate.now().plusDays(1), null, 3
         )));
 
         assertEquals(403, error.getStatus().value());
