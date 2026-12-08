@@ -153,6 +153,7 @@ public class TaskService {
         if (!members.existsByProjectIdAndUserId(project.getId(), developer.getId())) {
             members.save(new ProjectMember(project, developer, manager));
         }
+        task.setStoryPoints(request.storyPoints());
         record(task, manager, "CREATED", null, null, "Task created.");
         record(task, manager, "ASSIGNED", null, developer.getId().toString(), "Task assigned.");
         notifyTask(developer, manager, task, "ASSIGNED", "Task assigned",
@@ -197,9 +198,10 @@ public class TaskService {
         validateTaskDates(task.getProject(), startDate, request.dueDate());
         String oldDetails = task.getTitle() + "\n" + task.getDescription();
         Priority oldPriority = task.getPriority();
+        Integer oldStoryPoints = task.getStoryPoints();
         String oldDates = task.getStartDate() + " to " + task.getDeadline();
         task.updateDetails(request.title().trim(), request.description().trim(), request.priority(),
-                startDate, request.dueDate());
+                startDate, request.dueDate(), request.storyPoints());
         if (!oldDetails.equals(task.getTitle() + "\n" + task.getDescription())) {
             record(task, actor, "DETAILS_UPDATED", oldDetails, task.getTitle() + "\n" + task.getDescription(),
                     "Task details updated.");
@@ -207,6 +209,10 @@ public class TaskService {
         if (oldPriority != task.getPriority()) {
             record(task, actor, "PRIORITY_CHANGED", oldPriority.name(), task.getPriority().name(),
                     "Task priority changed.");
+        }
+        if (!oldStoryPoints.equals(task.getStoryPoints())) {
+            record(task, actor, "STORY_POINTS_CHANGED", oldStoryPoints.toString(), task.getStoryPoints().toString(),
+                    "Task story points changed.");
         }
         String newDates = task.getStartDate() + " to " + task.getDeadline();
         if (!oldDates.equals(newDates)) {
