@@ -38,4 +38,4 @@ jobs:
       # Step 3: Build the backend
       - name: Build Backend
         working-directory: main/backend
-        run: mvn -B -ntp clean package -DskipTests
+        run: mvn -B -ntp clean verify
