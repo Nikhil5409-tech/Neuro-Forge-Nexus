@@ -26,6 +26,7 @@ export interface WorkspaceTask {
   createdById: string;
   createdByName: string;
   priority: TaskPriority;
+  storyPoints: number;
   status: WorkflowTaskStatus;
   assignmentResponseStatus: AssignmentResponseStatus;
   startDate: string;
