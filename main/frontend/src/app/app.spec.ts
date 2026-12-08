@@ -164,6 +164,7 @@ describe('App', () => {
       createdById: 'manager-id',
       createdByName: 'Project Manager',
       priority: 'HIGH',
+      storyPoints: 5,
       status: 'TO_DO',
       assignmentResponseStatus: 'ACCEPTED',
       startDate: '2026-12-01',
@@ -284,6 +285,7 @@ describe('App', () => {
       createdById: 'manager-id',
       createdByName: 'Project Manager',
       priority: 'HIGH',
+      storyPoints: 5,
       status: 'TO_DO',
       assignmentResponseStatus: 'ACCEPTED',
       startDate: '2026-12-01',
@@ -482,6 +484,7 @@ describe('App', () => {
       title: 'Build the board',
       description: 'Render real task data',
       priority: 'URGENT',
+        storyPoints: 5,
       status: 'ACCEPTED',
       deadline: '2026-12-10',
       projectName: 'Nexus',
@@ -504,6 +507,7 @@ describe('App', () => {
         createdById: 'manager-id',
         createdByName: 'Project Manager',
         priority: 'URGENT',
+        storyPoints: 5,
         status: 'TO_DO',
         assignmentResponseStatus: 'ACCEPTED',
         startDate: '2026-12-01',
@@ -538,6 +542,8 @@ describe('App', () => {
 
     expect(fixture.nativeElement.querySelector('.task-board-card-top')?.textContent)
       .toContain('URGENT');
+    expect(fixture.nativeElement.querySelector('.task-board-card-top')?.textContent)
+      .toContain('5 SP');
 
     expect(fixture.nativeElement.querySelector('.task-board-card')?.textContent)
       .toContain('Accepted');
