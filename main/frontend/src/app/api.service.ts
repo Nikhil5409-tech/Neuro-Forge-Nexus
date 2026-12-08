@@ -50,6 +50,7 @@ export interface ProjectTask {
   deadline: string;
   projectName: string;
   assigneeName?: string;
+  storyPoints: number;
 }
 
 export type TaskPriority = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL' | 'URGENT';
@@ -207,6 +208,7 @@ export class ApiService {
     priority: string;
     deadline: string;
     startDate?: string;
+    storyPoints: number;
   }): Observable<ProjectTask> {
     return this.http.post<ProjectTask>(`${this.baseUrl}/tasks`, request);
   }
@@ -236,6 +238,7 @@ export class ApiService {
     priority: TaskPriority;
     startDate: string;
     dueDate: string;
+    storyPoints: number;
   }): Observable<WorkspaceTask> {
     return this.http.put<WorkspaceTask>(`${this.baseUrl}/tasks/${encodeURIComponent(taskId)}`, request);
   }
