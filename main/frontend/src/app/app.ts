@@ -77,7 +77,7 @@ export class App implements OnInit {
 
   authData = { fullName: '', email: '', password: '', role: 'DEVELOPER' as Exclude<Role, 'ADMIN'>, skills: '' };
   projectData = { name: '', description: '', startDate: '', deadline: '', managerId: '' };
-  taskData = { projectId: '', title: '', description: '', assigneeId: '', priority: 'MEDIUM' as TaskPriority, startDate: '', deadline: '' };
+  taskData = { projectId: '', title: '', description: '', assigneeId: '', priority: 'MEDIUM' as TaskPriority, storyPoints: 1, startDate: '', deadline: '' };
   sprintData = { projectId: '', name: '', goal: '', description: '', startDate: '', endDate: '' };
   readonly allRoles: Exclude<Role, 'ADMIN'>[] = ['PROJECT_MANAGER', 'DEVELOPER', 'TESTER', 'DEVOPS_ENGINEER'];
 
@@ -390,7 +390,7 @@ export class App implements OnInit {
   openTaskForm(): void {
     this.modalError = '';
     this.editingTaskId = '';
-    this.taskData = { projectId: '', title: '', description: '', assigneeId: '', priority: 'MEDIUM', startDate: '', deadline: '' };
+    this.taskData = { projectId: '', title: '', description: '', assigneeId: '', priority: 'MEDIUM', storyPoints: 1, startDate: '', deadline: '' };
     this.showTaskForm = true;
   }
 
@@ -403,6 +403,7 @@ export class App implements OnInit {
       description: task.description,
       assigneeId: task.assigneeId,
       priority: task.priority,
+      storyPoints: task.storyPoints,
       startDate: task.startDate,
       deadline: task.dueDate,
     };
@@ -451,13 +452,13 @@ export class App implements OnInit {
   }
 
   createTask(): void {
-    const { projectId, title, description, assigneeId, priority, startDate, deadline } = this.taskData;
+    const { projectId, title, description, assigneeId, priority, storyPoints, startDate, deadline } = this.taskData;
     const request = this.editingTaskId
       ? this.api.updateWorkspaceTask(this.editingTaskId, {
-        title: title.trim(), description, priority, startDate, dueDate: deadline,
+        title: title.trim(), description, priority, startDate, dueDate: deadline, storyPoints,
       })
       : this.api.createTask({
-        projectId, title: title.trim(), description, assigneeId, priority, deadline, startDate,
+        projectId, title: title.trim(), description, assigneeId, priority, deadline, startDate, storyPoints,
       });
     this.perform(request, this.editingTaskId ? 'Task updated.' : 'Task assigned.');
   }
