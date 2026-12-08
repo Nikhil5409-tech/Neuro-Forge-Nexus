@@ -1,0 +1,41 @@
+name: NeuroForge Nexus Frontend Build
+
+on:
+  push:
+    branches:
+      - master
+
+  pull_request:
+    branches:
+      - master
+
+permissions:
+  contents: read
+
+jobs:
+  frontend-build:
+    name: Build and Test Angular Frontend
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 26
+        uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: main/frontend/package-lock.json
+
+      - name: Install Dependencies
+        working-directory: main/frontend
+        run: npm ci
+
+      - name: Run Frontend Tests
+        working-directory: main/frontend
+        run: npm test -- --watch=false
+
+      - name: Build Frontend
+        working-directory: main/frontend
+        run: npm run build
