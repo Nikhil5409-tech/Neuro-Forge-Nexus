@@ -45,6 +45,9 @@ public class ProjectTask {
     @Column(nullable = false)
     private LocalDate deadline;
 
+    @Column(name = "story_points", nullable = false)
+    private Integer storyPoints = 1;
+
     @Column(name = "start_date", nullable = false)
     private LocalDate startDate;
 
@@ -115,12 +118,17 @@ public class ProjectTask {
         this.workflowStatus = TaskWorkflowStatus.TO_DO;
         this.updatedAt = Instant.now();
     }
-    public void updateDetails(String title, String description, Priority priority, LocalDate startDate, LocalDate deadline) {
+    public void updateDetails(String title, String description, Priority priority, LocalDate startDate, LocalDate deadline, Integer storyPoints) {
         this.title = title;
         this.description = description;
         this.priority = priority;
         this.startDate = startDate;
         this.deadline = deadline;
+        this.storyPoints = storyPoints;
+        this.updatedAt = Instant.now();
+    }
+    public void setStoryPoints(Integer storyPoints) {
+        this.storyPoints = storyPoints;
         this.updatedAt = Instant.now();
     }
     public void reassign(User assignee) {
@@ -149,6 +157,7 @@ public class ProjectTask {
     public String getTitle() { return title; }
     public String getDescription() { return description; }
     public Priority getPriority() { return priority; }
+    public Integer getStoryPoints() { return storyPoints; }
     public TaskStatus getStatus() { return status; }
     public LocalDate getDeadline() { return deadline; }
     public LocalDate getStartDate() { return startDate; }
