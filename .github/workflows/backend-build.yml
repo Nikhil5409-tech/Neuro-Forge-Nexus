@@ -27,7 +27,7 @@ jobs:
           cache-dependency-path: main/backend/pom.xml
 
       - name: Report Build and Run Maven Tests
-        shell: powershell
+        shell: powershell -ExecutionPolicy Bypass -NoProfile -NonInteractive -Command ". '{0}'"
         env:
           CICD_WEBHOOK_SECRET: ${{ secrets.CICD_WEBHOOK_SECRET }}
         working-directory: main/backend
