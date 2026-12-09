@@ -235,6 +235,7 @@
                       <div class="task-title-line"><strong>{{ testCase.title }}</strong><span [class]="'status-pill status-' + testCase.priority.toLowerCase()">{{ testCase.priority }}</span></div>
                       <p>{{ testCase.description }}</p>
                       @if (testCase.preconditions) { <div class="task-meta"><span>Preconditions: {{ testCase.preconditions }}</span></div> }
+                      <div class="task-meta"><span>Task: {{ testCase.taskTitle || 'Not linked' }}</span><span>Developer: {{ testCase.assignedDeveloperName || 'Not assigned' }}</span></div>
                       <div class="task-meta"><span>Steps: {{ testCase.testSteps }}</span><span>Expected: {{ testCase.expectedResult }}</span><span>Created by {{ testCase.createdByName }}</span></div>
                     </div>
                     @if (currentUser?.role === 'TESTER' || isAdmin) { <div class="row-actions"><button class="button button-secondary button-small" (click)="openTestCaseForm(testCase)">Edit</button><button class="button button-quiet button-small" (click)="archiveTestCase(testCase)">Archive</button></div> }
@@ -410,6 +411,13 @@
         <p class="modal-intro">Describe the scenario, steps and expected outcome.</p>
         @if (modalError) { <div class="alert error-alert" role="alert">{{ modalError }}</div> }
         <form (ngSubmit)="saveTestCase()" #testCaseForm="ngForm">
+          <label class="field-label" for="testCaseTask">Project task</label>
+          <select id="testCaseTask" name="testCaseTask" [ngModel]="testCaseData.taskId" (ngModelChange)="selectTestCaseTask($event)" required>
+            <option value="">Select the task to test</option>
+            @for (task of testCaseTasks; track task.id) { <option [value]="task.id">{{ task.title }} · {{ task.developerName }}</option> }
+          </select>
+          @if (selectedTestCaseTask) { <p class="modal-intro">Assigned developer: <strong>{{ selectedTestCaseTask.developerName }}</strong>. This developer will receive the test case notification.</p> }
+          @else if (!testCaseTasks.length) { <p class="inline-empty">No active tasks are available in this project yet.</p> }
           <label class="field-label" for="testCaseTitle">Title</label><input id="testCaseTitle" name="testCaseTitle" [(ngModel)]="testCaseData.title" maxlength="180" required />
           <label class="field-label" for="testCaseDescription">Description</label><textarea id="testCaseDescription" name="testCaseDescription" rows="2" maxlength="4000" [(ngModel)]="testCaseData.description" required></textarea>
           <label class="field-label" for="testCasePreconditions">Preconditions <span class="optional">(optional)</span></label><textarea id="testCasePreconditions" name="testCasePreconditions" rows="2" maxlength="4000" [(ngModel)]="testCaseData.preconditions"></textarea>
