@@ -76,7 +76,7 @@ export class App implements OnInit {
   sprintTaskId = '';
 
   authData = { fullName: '', email: '', password: '', role: 'DEVELOPER' as Exclude<Role, 'ADMIN'>, skills: '' };
-  projectData = { name: '', description: '', startDate: '', deadline: '', managerId: '' };
+  projectData = { name: '', description: '', startDate: '', deadline: '', managerId: '', repositoryUrl: '' };
   taskData = { projectId: '', title: '', description: '', assigneeId: '', priority: 'MEDIUM' as TaskPriority, storyPoints: 1, startDate: '', deadline: '' };
   sprintData = { projectId: '', name: '', goal: '', description: '', startDate: '', endDate: '' };
   readonly allRoles: Exclude<Role, 'ADMIN'>[] = ['PROJECT_MANAGER', 'DEVELOPER', 'TESTER', 'DEVOPS_ENGINEER'];
@@ -362,7 +362,7 @@ export class App implements OnInit {
   openProjectForm(): void {
     this.modalError = '';
     this.editingProjectId = '';
-    this.projectData = { name: '', description: '', startDate: '', deadline: '', managerId: '' };
+    this.projectData = { name: '', description: '', startDate: '', deadline: '', managerId: '', repositoryUrl: '' };
     this.showProjectForm = true;
   }
 
@@ -379,6 +379,7 @@ export class App implements OnInit {
           startDate: detail.startDate,
           deadline: detail.expectedEndDate ?? detail.deadline,
           managerId: '',
+          repositoryUrl: detail.repositoryUrl ?? '',
         };
         this.showProjectForm = true;
         this.changeDetector.markForCheck();
@@ -442,12 +443,12 @@ export class App implements OnInit {
   }
 
   createProject(): void {
-    const { name, description, startDate, deadline, managerId } = this.projectData;
+    const { name, description, startDate, deadline, managerId, repositoryUrl } = this.projectData;
     const request = this.editingProjectId
       ? this.api.updateProject(this.editingProjectId, {
-        name: name.trim(), description, startDate, expectedEndDate: deadline,
+        name: name.trim(), description, startDate, expectedEndDate: deadline, repositoryUrl: repositoryUrl.trim(),
       })
-      : this.api.createProject({ name: name.trim(), description, startDate, deadline, managerId });
+      : this.api.createProject({ name: name.trim(), description, startDate, deadline, managerId, repositoryUrl: repositoryUrl.trim() });
     this.perform(request, this.editingProjectId ? 'Project updated.' : 'Project created.');
   }
 
