@@ -33,6 +33,7 @@ Additional workspace routes:
 - `PATCH /api/projects/{projectId}/assignment-response`
 - `PUT` or `PATCH /api/projects/{projectId}/manager`
 - `GET/POST /api/projects/{projectId}/members`; remove with `DELETE /api/projects/{projectId}/members/{userId}`
+- `GET/POST /api/projects/{projectId}/tester-assignees`; remove with `DELETE /api/projects/{projectId}/tester-assignees/{userId}` (administrator only)
 - `GET /api/projects/{projectId}/assignment-history`
 - `GET /api/projects/{projectId}/sprints` is an alias for the project-filtered sprint list
 - `GET/POST /api/sprints`, `GET/PUT /api/sprints/{sprintId}`
