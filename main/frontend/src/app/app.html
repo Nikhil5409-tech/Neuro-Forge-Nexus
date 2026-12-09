@@ -184,6 +184,11 @@
                       <button class="button button-secondary button-small" [disabled]="!projectDevOpsEngineerId || busy" (click)="assignDevOpsEngineer(project)">Assign DevOps</button>
                     }
                     @if (isAdmin) { <button class="button button-secondary button-small" (click)="loadProjectDevOpsAssignments(project.id)">View DevOps assignments</button> }
+                    @if (isAdmin && testers.length) {
+                      <label class="member-id-field">Assign Tester <select [(ngModel)]="projectTesterId"><option value="">Select an approved Tester</option>@for (tester of testers; track tester.id) { <option [value]="tester.id">{{ tester.fullName }}</option> }</select></label>
+                      <button class="button button-secondary button-small" [disabled]="!projectTesterId || busy" (click)="assignTester(project)">Assign Tester</button>
+                    }
+                    @if (isAdmin) { <button class="button button-secondary button-small" (click)="loadProjectTesterAssignments(project.id)">View Tester assignments</button> }
                     @if (isAdmin || isManager) { <button class="button button-secondary button-small" (click)="loadProjectMembers(project.id)">View members</button> }
                     <button class="button button-secondary button-small" (click)="openProjectEdit(project)">Edit</button>
                     @if (canDeleteProject(project)) { <button class="button button-quiet button-small" (click)="deleteProject(project)">Delete</button> }
@@ -193,6 +198,12 @@
                     <div class="project-members"><strong>Assigned DevOps Engineers</strong>
                       @if (assignments.length) { @for (assignment of assignments; track assignment.userId) { <div class="project-member"><span>{{ assignment.fullName }} · {{ assignment.email }}</span><small>Assigned {{ timeAgo(assignment.assignedAt) }}</small><button class="button button-quiet button-small" [disabled]="busy" (click)="removeDevOpsEngineer(project, assignment.userId)">Remove</button></div> } }
                       @else { <p class="inline-empty">No DevOps Engineers are assigned to this project.</p> }
+                    </div>
+                  }
+                  @if (isAdmin && projectTesterAssignments[project.id]; as assignments) {
+                    <div class="project-members"><strong>Assigned Testers</strong>
+                      @if (assignments.length) { @for (assignment of assignments; track assignment.userId) { <div class="project-member"><span>{{ assignment.fullName }} · {{ assignment.email }}</span><small>Assigned {{ timeAgo(assignment.assignedAt) }}</small><button class="button button-quiet button-small" [disabled]="busy" (click)="removeTester(project, assignment.userId)">Remove</button></div> } }
+                      @else { <p class="inline-empty">No Testers are assigned to this project.</p> }
                     </div>
                   }
                   @if (projectMembers[project.id]; as members) {
