@@ -179,11 +179,22 @@
                     <label>Status <select [value]="projectStatus(project)" [disabled]="isManager && project.assignmentStatus !== 'ACCEPTED' && !project.acknowledged" (change)="changeProjectStatus(project, $any($event.target).value)"><option value="PLANNED">Planned</option><option value="ACTIVE">Active</option><option value="COMPLETED">Completed</option></select></label>
                     @if (isAdmin && managers.length) { <label>Manager <select [value]="''" (change)="assignProjectManager(project, $event)"><option value="">Reassign manager…</option>@for (manager of managers; track manager.id) { <option [value]="manager.id">{{ manager.fullName }}</option> }</select></label> }
                     <label class="member-id-field">Add developer <select [(ngModel)]="projectMemberId"><option value="">Select a developer</option>@for (developer of knownDevelopers; track developer.id) { <option [value]="developer.id">{{ developer.fullName }}</option> }</select></label><button class="button button-secondary button-small" [disabled]="!projectMemberId || busy" (click)="addMember(project)">Add member</button>
+                    @if (isAdmin && devopsEngineers.length) {
+                      <label class="member-id-field">Assign DevOps Engineer <select [(ngModel)]="projectDevOpsEngineerId"><option value="">Select an approved engineer</option>@for (engineer of devopsEngineers; track engineer.id) { <option [value]="engineer.id">{{ engineer.fullName }}</option> }</select></label>
+                      <button class="button button-secondary button-small" [disabled]="!projectDevOpsEngineerId || busy" (click)="assignDevOpsEngineer(project)">Assign DevOps</button>
+                    }
+                    @if (isAdmin) { <button class="button button-secondary button-small" (click)="loadProjectDevOpsAssignments(project.id)">View DevOps assignments</button> }
                     @if (isAdmin || isManager) { <button class="button button-secondary button-small" (click)="loadProjectMembers(project.id)">View members</button> }
                     <button class="button button-secondary button-small" (click)="openProjectEdit(project)">Edit</button>
                     @if (canDeleteProject(project)) { <button class="button button-quiet button-small" (click)="deleteProject(project)">Delete</button> }
                     @if (isAdmin) { <button class="text-button" (click)="showProjectAssignmentHistory(project)">Assignment history</button> }
                   </div>
+                  @if (isAdmin && projectDevOpsAssignments[project.id]; as assignments) {
+                    <div class="project-members"><strong>Assigned DevOps Engineers</strong>
+                      @if (assignments.length) { @for (assignment of assignments; track assignment.userId) { <div class="project-member"><span>{{ assignment.fullName }} · {{ assignment.email }}</span><small>Assigned {{ timeAgo(assignment.assignedAt) }}</small><button class="button button-quiet button-small" [disabled]="busy" (click)="removeDevOpsEngineer(project, assignment.userId)">Remove</button></div> } }
+                      @else { <p class="inline-empty">No DevOps Engineers are assigned to this project.</p> }
+                    </div>
+                  }
                   @if (projectMembers[project.id]; as members) {
                     <div class="project-members"><strong>Project members</strong>
                       @if (members.length) { @for (member of members; track member.userId) { <div class="project-member"><span>{{ member.fullName }} · {{ member.email }}</span><small>Added {{ timeAgo(member.addedAt) }}</small><button class="button button-quiet button-small" [disabled]="busy" (click)="removeMember(project, member.userId)">Remove</button></div> } }
