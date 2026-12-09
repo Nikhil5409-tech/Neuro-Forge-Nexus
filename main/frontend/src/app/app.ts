@@ -18,6 +18,7 @@ import {
   WorkspaceTask,
   TestCase,
   TestCasePriority,
+  TestCaseTaskOption,
 } from './workspace.models';
 import { allowedNextStatuses, canTransitionTask, groupTasksByStatus } from './task-board';
 
@@ -62,10 +63,11 @@ export class App implements OnInit {
   projectHistory: ProjectAssignmentHistory[] = [];
   taskHistory: TaskHistory[] = [];
   testCases: TestCase[] = [];
+  testCaseTasks: TestCaseTaskOption[] = [];
   selectedTestCaseProjectId = '';
   showTestCaseForm = false;
   editingTestCaseId = '';
-  testCaseData = { title: '', description: '', preconditions: '', testSteps: '', expectedResult: '', priority: 'MEDIUM' as TestCasePriority };
+  testCaseData = { taskId: '', title: '', description: '', preconditions: '', testSteps: '', expectedResult: '', priority: 'MEDIUM' as TestCasePriority };
   historyTaskTitle = '';
   historyProjectName = '';
   selectedSprintId = '';
@@ -99,7 +101,7 @@ export class App implements OnInit {
   readonly navigation = [
     { label: 'Overview', icon: '◫', roles: ['ADMIN', 'PROJECT_MANAGER', 'DEVELOPER', 'TESTER', 'DEVOPS_ENGINEER'] },
     { label: 'Projects', icon: '▦', roles: ['ADMIN', 'PROJECT_MANAGER', 'DEVELOPER', 'TESTER', 'DEVOPS_ENGINEER'] },
-    { label: 'Test cases', icon: '✓', roles: ['ADMIN', 'PROJECT_MANAGER', 'TESTER'] },
+    { label: 'Test cases', icon: '✓', roles: ['ADMIN', 'PROJECT_MANAGER', 'DEVELOPER', 'TESTER'] },
     { label: 'Approvals', icon: '✓', roles: ['ADMIN'] },
     { label: 'Users', icon: '♙', roles: ['ADMIN'] },
     { label: 'Team', icon: '♧', roles: ['ADMIN', 'PROJECT_MANAGER'] },
@@ -370,6 +372,7 @@ export class App implements OnInit {
     this.projectHistory = [];
     this.taskHistory = [];
     this.testCases = [];
+    this.testCaseTasks = [];
     this.selectedTestCaseProjectId = '';
     this.showTestCaseForm = false;
     this.editingTestCaseId = '';
@@ -762,8 +765,30 @@ export class App implements OnInit {
   openTestCaseForm(testCase?: TestCase): void {
     this.modalError = '';
     this.editingTestCaseId = testCase?.id ?? '';
-    this.testCaseData = testCase ? { title: testCase.title, description: testCase.description, preconditions: testCase.preconditions ?? '', testSteps: testCase.testSteps, expectedResult: testCase.expectedResult, priority: testCase.priority } : { title: '', description: '', preconditions: '', testSteps: '', expectedResult: '', priority: 'MEDIUM' };
+    this.testCaseData = testCase ? { taskId: testCase.taskId ?? '', title: testCase.title, description: testCase.description, preconditions: testCase.preconditions ?? '', testSteps: testCase.testSteps, expectedResult: testCase.expectedResult, priority: testCase.priority } : { taskId: '', title: '', description: '', preconditions: '', testSteps: '', expectedResult: '', priority: 'MEDIUM' };
     this.showTestCaseForm = true;
+    this.loadTestCaseTasks(this.selectedTestCaseProjectId);
+  }
+
+  loadTestCaseTasks(projectId: string): void {
+    if (!projectId) { this.testCaseTasks = []; return; }
+    this.api.testCaseTasks(projectId).subscribe({
+      next: (items) => { this.testCaseTasks = items; this.changeDetector.markForCheck(); },
+      error: (error: unknown) => this.modalError = this.errorMessage(error, 'Project tasks could not be loaded for testing.'),
+    });
+  }
+
+  selectTestCaseTask(taskId: string): void {
+    this.testCaseData.taskId = taskId;
+    const task = this.testCaseTasks.find((item) => item.id === taskId);
+    if (task) {
+      if (!this.testCaseData.title.trim()) this.testCaseData.title = `Test: ${task.title}`;
+      if (!this.testCaseData.description.trim()) this.testCaseData.description = task.description;
+    }
+  }
+
+  get selectedTestCaseTask(): TestCaseTaskOption | undefined {
+    return this.testCaseTasks.find((task) => task.id === this.testCaseData.taskId);
   }
 
   saveTestCase(): void {
