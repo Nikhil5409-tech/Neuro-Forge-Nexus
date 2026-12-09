@@ -19,7 +19,7 @@ class ProjectLifecycleTest {
                 AccountStatus.APPROVED);
         User admin = new User("Administrator", "admin@example.test", "hash", Role.ADMIN, AccountStatus.APPROVED);
         Project project = new Project("Project", "Description", LocalDate.now(), LocalDate.now().plusDays(1),
-                manager, admin);
+                null, manager, admin);
 
         project.changeWorkspaceStatus(WorkspaceProjectStatus.ACTIVE);
 
@@ -45,7 +45,7 @@ class ProjectLifecycleTest {
                 AccountStatus.APPROVED);
         User admin = new User("Administrator", "admin@example.test", "hash", Role.ADMIN, AccountStatus.APPROVED);
         Project project = new Project("Project", "Description", LocalDate.now(), LocalDate.now().plusDays(1),
-                manager, admin);
+                null, manager, admin);
 
         project.archive(admin);
 
