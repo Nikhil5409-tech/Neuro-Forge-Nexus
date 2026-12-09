@@ -131,6 +131,10 @@ export interface TestCase {
   id: string;
   projectId: string;
   projectName: string;
+  taskId: string | null;
+  taskTitle: string | null;
+  assignedDeveloperId: string | null;
+  assignedDeveloperName: string | null;
   title: string;
   description: string;
   preconditions: string | null;
@@ -141,4 +145,12 @@ export interface TestCase {
   createdByName: string;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface TestCaseTaskOption {
+  id: string;
+  title: string;
+  description: string;
+  developerId: string;
+  developerName: string;
 }
