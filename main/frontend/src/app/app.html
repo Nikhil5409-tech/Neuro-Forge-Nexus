@@ -157,7 +157,7 @@
               } @else { <div class="inline-empty">No pending approval requests.</div> }
             </section>
           }
-          @if (currentUser?.role === 'DEVOPS_ENGINEER' || currentUser?.role === 'TESTER') {
+          @if (currentUser?.role === 'DEVOPS_ENGINEER') {
             <section class="panel future-panel"><div class="future-symbol">✳</div><div><span class="section-kicker">COMING IN A FUTURE MILESTONE</span><h2>{{ currentUser?.role === 'TESTER' ? 'Testing workspace' : 'Delivery operations' }}</h2><p>{{ currentUser?.role === 'TESTER' ? 'Test plans, runs and quality insights will live here.' : 'A home for the systems that keep delivery moving.' }}</p></div><span class="future-tag">ON THE ROADMAP</span></section>
             <section class="integration-grid">
               @for (section of (currentUser?.role === 'TESTER' ? testingSections : deliverySections); track section) {
@@ -215,6 +215,33 @@
                 }
               </article>
             }</div> } @else { <div class="empty-state"><span class="empty-icon">◫</span><strong>{{ projectQuery ? 'No matching projects' : 'A clean slate' }}</strong><p>{{ projectQuery ? 'Try a different search term.' : 'Projects will show up here once they are created.' }}</p></div> }
+          </section>
+        }
+
+
+        @if (activeView === 'Test cases') {
+          <section class="page-heading"><div><div class="section-kicker">QUALITY ASSURANCE</div><h1>Test cases</h1><p>Create and maintain repeatable checks for each assigned project.</p></div>@if (currentUser?.role === 'TESTER' || isAdmin) { <button class="button button-primary" [disabled]="!selectedTestCaseProjectId" (click)="openTestCaseForm()">＋ <span>New test case</span></button> }</section>
+          <section class="panel full-panel">
+            <div class="panel-heading"><div><h2>Project test cases</h2><p>Choose a project to view its test cases.</p></div>
+              <select aria-label="Select project" [ngModel]="selectedTestCaseProjectId" (ngModelChange)="loadTestCases($event)"><option value="">Select a project</option>@for (project of projects; track project.id) { <option [value]="project.id">{{ project.name }}</option> }</select>
+            </div>
+            @if (!selectedTestCaseProjectId) { <div class="empty-state"><span class="empty-icon">✓</span><strong>No project selected</strong><p>Choose a project to view its test cases.</p></div> }
+            @else if (testCases.length) {
+              <div class="task-list">
+                @for (testCase of testCases; track testCase.id) {
+                  <article class="task-row">
+                    <span [class]="'task-priority priority-' + testCase.priority.toLowerCase()"></span>
+                    <div class="task-details">
+                      <div class="task-title-line"><strong>{{ testCase.title }}</strong><span [class]="'status-pill status-' + testCase.priority.toLowerCase()">{{ testCase.priority }}</span></div>
+                      <p>{{ testCase.description }}</p>
+                      @if (testCase.preconditions) { <div class="task-meta"><span>Preconditions: {{ testCase.preconditions }}</span></div> }
+                      <div class="task-meta"><span>Steps: {{ testCase.testSteps }}</span><span>Expected: {{ testCase.expectedResult }}</span><span>Created by {{ testCase.createdByName }}</span></div>
+                    </div>
+                    @if (currentUser?.role === 'TESTER' || isAdmin) { <div class="row-actions"><button class="button button-secondary button-small" (click)="openTestCaseForm(testCase)">Edit</button><button class="button button-quiet button-small" (click)="archiveTestCase(testCase)">Archive</button></div> }
+                  </article>
+                }
+              </div>
+            } @else { <div class="empty-state"><span class="empty-icon">✓</span><strong>No test cases yet</strong><p>Testers assigned to this project can create the first test case.</p></div> }
           </section>
         }
 
@@ -370,6 +397,26 @@
           <label class="field-label" for="sprintDescription">Description</label><textarea id="sprintDescription" name="sprintDescription" rows="3" [(ngModel)]="sprintData.description" maxlength="4000"></textarea>
           <div class="form-row"><div><label class="field-label" for="sprintStart">Start date</label><input id="sprintStart" name="sprintStart" type="date" [(ngModel)]="sprintData.startDate" required /></div><div><label class="field-label" for="sprintEnd">End date</label><input id="sprintEnd" name="sprintEnd" type="date" [min]="sprintData.startDate" [(ngModel)]="sprintData.endDate" required /></div></div>
           <div class="modal-actions"><button class="button button-quiet" type="button" (click)="closeModals()">Cancel</button><button class="button button-primary" type="submit" [disabled]="sprintForm.invalid || busy">{{ busy ? 'Saving…' : editingSprintId ? 'Save changes' : 'Create sprint' }}</button></div>
+        </form>
+      </section>
+    </div>
+  }
+
+  @if (showTestCaseForm) {
+    <div class="modal-backdrop" (click)="showTestCaseForm = false">
+      <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="test-case-title" (click)="$event.stopPropagation()">
+        <button class="modal-close" type="button" aria-label="Close dialog" (click)="showTestCaseForm = false">×</button>
+        <span class="section-kicker">QUALITY ASSURANCE</span><h2 id="test-case-title">{{ editingTestCaseId ? 'Edit test case' : 'Create test case' }}</h2>
+        <p class="modal-intro">Describe the scenario, steps and expected outcome.</p>
+        @if (modalError) { <div class="alert error-alert" role="alert">{{ modalError }}</div> }
+        <form (ngSubmit)="saveTestCase()" #testCaseForm="ngForm">
+          <label class="field-label" for="testCaseTitle">Title</label><input id="testCaseTitle" name="testCaseTitle" [(ngModel)]="testCaseData.title" maxlength="180" required />
+          <label class="field-label" for="testCaseDescription">Description</label><textarea id="testCaseDescription" name="testCaseDescription" rows="2" maxlength="4000" [(ngModel)]="testCaseData.description" required></textarea>
+          <label class="field-label" for="testCasePreconditions">Preconditions <span class="optional">(optional)</span></label><textarea id="testCasePreconditions" name="testCasePreconditions" rows="2" maxlength="4000" [(ngModel)]="testCaseData.preconditions"></textarea>
+          <label class="field-label" for="testCaseSteps">Test steps <span class="optional">(one step per line)</span></label><textarea id="testCaseSteps" name="testCaseSteps" rows="4" [(ngModel)]="testCaseData.testSteps" required></textarea>
+          <label class="field-label" for="testCaseExpected">Expected result</label><textarea id="testCaseExpected" name="testCaseExpected" rows="2" maxlength="4000" [(ngModel)]="testCaseData.expectedResult" required></textarea>
+          <label class="field-label" for="testCasePriority">Priority</label><select id="testCasePriority" name="testCasePriority" [(ngModel)]="testCaseData.priority" required><option value="LOW">Low</option><option value="MEDIUM">Medium</option><option value="HIGH">High</option><option value="CRITICAL">Critical</option></select>
+          <div class="modal-actions"><button class="button button-quiet" type="button" (click)="showTestCaseForm = false">Cancel</button><button class="button button-primary" type="submit" [disabled]="testCaseForm.invalid || busy">{{ busy ? 'Saving…' : editingTestCaseId ? 'Save changes' : 'Create test case' }}</button></div>
         </form>
       </section>
     </div>
