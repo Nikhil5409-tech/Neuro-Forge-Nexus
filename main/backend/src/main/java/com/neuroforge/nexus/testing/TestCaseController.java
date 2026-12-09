@@ -2,6 +2,7 @@ package com.neuroforge.nexus.testing;
 
 import com.neuroforge.nexus.api.dto.TestCaseRequest;
 import com.neuroforge.nexus.api.dto.TestCaseResponse;
+import com.neuroforge.nexus.api.dto.TestCaseTaskOption;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -25,6 +26,11 @@ public class TestCaseController {
 
     public TestCaseController(TestCaseService testCases) {
         this.testCases = testCases;
+    }
+
+    @GetMapping("/tasks")
+    public List<TestCaseTaskOption> taskOptions(@RequestParam UUID projectId) {
+        return testCases.taskOptions(projectId);
     }
 
     @GetMapping
