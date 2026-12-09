@@ -446,7 +446,7 @@ export class App implements OnInit {
     const { name, description, startDate, deadline, managerId, repositoryUrl } = this.projectData;
     const request = this.editingProjectId
       ? this.api.updateProject(this.editingProjectId, {
-        name: name.trim(), description, startDate, expectedEndDate: deadline, repositoryUrl: repositoryUrl.trim(),
+        name: name.trim(), description, startDate, expectedEndDate: deadline, repositoryUrl: repositoryUrl.trim() || null,
       })
       : this.api.createProject({ name: name.trim(), description, startDate, deadline, managerId, repositoryUrl: repositoryUrl.trim() });
     this.perform(request, this.editingProjectId ? 'Project updated.' : 'Project created.');
