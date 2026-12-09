@@ -19,6 +19,7 @@ import type {
   WorkspaceTask,
   WorkspaceTaskFilters,
   TaskHistory,
+  TestCase,
 } from './workspace.models';
 
 export interface User {
@@ -233,6 +234,21 @@ export class ApiService {
     return this.http.get<ProjectAssignmentHistory[]>(`${this.baseUrl}/projects/${encodeURIComponent(projectId)}/assignment-history`);
   }
 
+  testCases(projectId: string): Observable<TestCase[]> {
+    return this.http.get<TestCase[]>(`${this.baseUrl}/test-cases`, { params: new HttpParams().set('projectId', projectId) });
+  }
+
+  createTestCase(request: { projectId: string; title: string; description: string; preconditions: string; testSteps: string; expectedResult: string; priority: string }): Observable<TestCase> {
+    return this.http.post<TestCase>(`${this.baseUrl}/test-cases`, request);
+  }
+
+  updateTestCase(testCaseId: string, request: { projectId: string; title: string; description: string; preconditions: string; testSteps: string; expectedResult: string; priority: string }): Observable<TestCase> {
+    return this.http.put<TestCase>(`${this.baseUrl}/test-cases/${encodeURIComponent(testCaseId)}`, request);
+  }
+
+  archiveTestCase(testCaseId: string): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/test-cases/${encodeURIComponent(testCaseId)}`);
+  }
   tasks(): Observable<ProjectTask[]> {
     return this.http.get<ProjectTask[]>(`${this.baseUrl}/tasks`);
   }
