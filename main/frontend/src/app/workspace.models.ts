@@ -124,3 +124,21 @@ export interface ProjectAssignmentHistory {
   assignedByName: string;
   occurredAt: string;
 }
+
+export type TestCasePriority = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+
+export interface TestCase {
+  id: string;
+  projectId: string;
+  projectName: string;
+  title: string;
+  description: string;
+  preconditions: string | null;
+  testSteps: string;
+  expectedResult: string;
+  priority: TestCasePriority;
+  createdById: string;
+  createdByName: string;
+  createdAt: string;
+  updatedAt: string;
+}
