@@ -9,6 +9,7 @@ import java.util.UUID;
 
 public record TestCaseRequest(
         @NotNull UUID projectId,
+        UUID taskId,
         @NotBlank @Size(max = 180) String title,
         @NotBlank @Size(max = 4000) String description,
         @Size(max = 4000) String preconditions,
