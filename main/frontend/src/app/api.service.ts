@@ -7,6 +7,7 @@ import type {
   Page,
   ProjectAssignmentHistory,
   ProjectMember,
+  ProjectDevOpsAssignment,
   ProjectWorkspaceStatus,
   Sprint,
   SprintProgress,
@@ -185,6 +186,22 @@ export class ApiService {
 
   projectMembers(projectId: string): Observable<ProjectMember[]> {
     return this.http.get<ProjectMember[]>(`${this.baseUrl}/projects/${encodeURIComponent(projectId)}/members`);
+  }
+
+  projectDevOpsAssignees(projectId: string): Observable<ProjectDevOpsAssignment[]> {
+    return this.http.get<ProjectDevOpsAssignment[]>(`${this.baseUrl}/projects/${encodeURIComponent(projectId)}/devops-assignees`);
+  }
+
+  assignProjectDevOpsEngineer(projectId: string, userId: string): Observable<ProjectDevOpsAssignment> {
+    return this.http.post<ProjectDevOpsAssignment>(
+      `${this.baseUrl}/projects/${encodeURIComponent(projectId)}/devops-assignees`, { userId },
+    );
+  }
+
+  removeProjectDevOpsEngineer(projectId: string, userId: string): Observable<void> {
+    return this.http.delete<void>(
+      `${this.baseUrl}/projects/${encodeURIComponent(projectId)}/devops-assignees/${encodeURIComponent(userId)}`,
+    );
   }
 
   addProjectMember(projectId: string, userId: string): Observable<ProjectMember> {
