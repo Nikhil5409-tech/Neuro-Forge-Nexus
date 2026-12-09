@@ -4,6 +4,7 @@ import com.neuroforge.nexus.api.DomainException;
 import com.neuroforge.nexus.api.dto.ProjectAssignmentHistoryResponse;
 import com.neuroforge.nexus.api.dto.ProjectAssignmentResponseRequest;
 import com.neuroforge.nexus.api.dto.ProjectMemberResponse;
+import com.neuroforge.nexus.api.dto.ProjectDevOpsAssignmentResponse;
 import com.neuroforge.nexus.api.dto.ProjectRequest;
 import com.neuroforge.nexus.api.dto.ProjectResponse;
 import com.neuroforge.nexus.api.dto.ProjectUpdateRequest;
@@ -36,6 +37,7 @@ public class ProjectService {
     private final UserRepository users;
     private final NotificationRepository notifications;
     private final ProjectMemberRepository members;
+    private final ProjectDevOpsAssignmentRepository devopsAssignments;
     private final ProjectAssignmentHistoryRepository assignmentHistory;
     private final SprintRepository sprints;
     private final CurrentUser currentUser;
@@ -46,6 +48,7 @@ public class ProjectService {
             UserRepository users,
             NotificationRepository notifications,
             ProjectMemberRepository members,
+            ProjectDevOpsAssignmentRepository devopsAssignments,
             ProjectAssignmentHistoryRepository assignmentHistory,
             SprintRepository sprints,
             CurrentUser currentUser
@@ -55,6 +58,7 @@ public class ProjectService {
         this.users = users;
         this.notifications = notifications;
         this.members = members;
+        this.devopsAssignments = devopsAssignments;
         this.assignmentHistory = assignmentHistory;
         this.sprints = sprints;
         this.currentUser = currentUser;
@@ -75,7 +79,11 @@ public class ProjectService {
                         .filter(project -> project.getArchivedAt() == null)
                         .distinct().toList();
             }
-            case TESTER, DEVOPS_ENGINEER -> List.of();
+            case TESTER -> List.of();
+            case DEVOPS_ENGINEER -> devopsAssignments.findByUserIdOrderByAssignedAtDesc(user.getId()).stream()
+                    .map(ProjectDevOpsAssignment::getProject)
+                    .filter(project -> project.getArchivedAt() == null)
+                    .distinct().toList();
         };
         return visible.stream().map(this::response).toList();
     }
@@ -311,6 +319,54 @@ public class ProjectService {
     }
 
     @Transactional(readOnly = true)
+    public List<ProjectDevOpsAssignmentResponse> devopsAssignees(UUID projectId) {
+        User actor = currentUser.require();
+        requireAdmin(actor);
+        projects.findByIdAndArchivedAtIsNull(projectId)
+                .orElseThrow(() -> new DomainException(HttpStatus.NOT_FOUND, "Project not found."));
+        return devopsAssignments.findByProjectIdOrderByAssignedAtAsc(projectId).stream()
+                .map(ProjectDevOpsAssignmentResponse::from).toList();
+    }
+
+    @Transactional
+    public ProjectDevOpsAssignmentResponse assignDevOpsEngineer(UUID projectId, UUID userId) {
+        User admin = currentUser.require();
+        requireAdmin(admin);
+        Project project = projects.findByIdAndArchivedAtIsNull(projectId)
+                .orElseThrow(() -> new DomainException(HttpStatus.NOT_FOUND, "Project not found."));
+        if (project.getWorkspaceStatus() == WorkspaceProjectStatus.COMPLETED) {
+            throw new DomainException(HttpStatus.CONFLICT, "A DevOps Engineer cannot be assigned to a completed project.");
+        }
+        User engineer = users.findById(userId)
+                .orElseThrow(() -> new DomainException(HttpStatus.NOT_FOUND, "DevOps Engineer not found."));
+        if (engineer.getRole() != Role.DEVOPS_ENGINEER || engineer.getStatus() != AccountStatus.APPROVED) {
+            throw new DomainException(HttpStatus.BAD_REQUEST, "Choose an approved DevOps Engineer.");
+        }
+        if (devopsAssignments.existsByProjectIdAndUserId(projectId, userId)) {
+            throw new DomainException(HttpStatus.CONFLICT, "This DevOps Engineer is already assigned to the project.");
+        }
+        ProjectDevOpsAssignment assignment = devopsAssignments.save(
+                new ProjectDevOpsAssignment(project, engineer, admin));
+        notifications.save(new Notification(engineer, admin, "PROJECT_DEVOPS_ASSIGNED", "DevOps project assigned",
+                admin.getFullName() + " assigned you to “" + project.getName() + "”. Open the project to access its GitHub repository."));
+        return ProjectDevOpsAssignmentResponse.from(assignment);
+    }
+
+    @Transactional
+    public void removeDevOpsEngineer(UUID projectId, UUID userId) {
+        User admin = currentUser.require();
+        requireAdmin(admin);
+        Project project = projects.findByIdAndArchivedAtIsNull(projectId)
+                .orElseThrow(() -> new DomainException(HttpStatus.NOT_FOUND, "Project not found."));
+        ProjectDevOpsAssignment assignment = devopsAssignments.findByProjectIdAndUserId(projectId, userId)
+                .orElseThrow(() -> new DomainException(HttpStatus.NOT_FOUND, "DevOps assignment not found."));
+        devopsAssignments.delete(assignment);
+        notifications.save(new Notification(assignment.getUser(), admin, "PROJECT_DEVOPS_REMOVED",
+                "DevOps project access removed",
+                admin.getFullName() + " removed your DevOps access to “" + project.getName() + "”."));
+    }
+
+    @Transactional(readOnly = true)
     public List<ProjectAssignmentHistoryResponse> assignmentHistory(UUID projectId) {
         User actor = currentUser.require();
         Project project = projects.findByIdAndArchivedAtIsNull(projectId)
@@ -327,11 +383,21 @@ public class ProjectService {
         return ProjectResponse.from(project, count, completed);
     }
 
+    private static void requireAdmin(User actor) {
+        if (actor.getRole() != Role.ADMIN) {
+            throw new DomainException(HttpStatus.FORBIDDEN, "Only administrators can manage DevOps project assignments.");
+        }
+    }
+
     private void requireProjectAccess(User actor, Project project) {
         if (actor.getRole() == Role.ADMIN) return;
         if (actor.getRole() == Role.PROJECT_MANAGER && project.getManager().getId().equals(actor.getId())) return;
         if (actor.getRole() == Role.DEVELOPER
                 && members.existsByProjectIdAndUserId(project.getId(), actor.getId())) {
+            return;
+        }
+        if (actor.getRole() == Role.DEVOPS_ENGINEER
+                && devopsAssignments.existsByProjectIdAndUserId(project.getId(), actor.getId())) {
             return;
         }
         throw new DomainException(HttpStatus.FORBIDDEN, "You do not have access to this project.");
