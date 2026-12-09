@@ -39,6 +39,9 @@ public class Project {
     @Column(nullable = false)
     private LocalDate deadline;
 
+    @Column(name = "repository_url", length = 1000)
+    private String repositoryUrl;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 24)
     private ProjectStatus status;
@@ -79,11 +82,12 @@ public class Project {
 
     protected Project() { }
 
-    public Project(String name, String description, LocalDate startDate, LocalDate deadline, User manager, User createdBy) {
+    public Project(String name, String description, LocalDate startDate, LocalDate deadline, String repositoryUrl, User manager, User createdBy) {
         this.name = name;
         this.description = description;
         this.startDate = startDate;
         this.deadline = deadline;
+        this.repositoryUrl = repositoryUrl;
         this.manager = manager;
         this.createdBy = createdBy;
         this.status = ProjectStatus.ASSIGNED;
@@ -110,6 +114,7 @@ public class Project {
         this.acknowledged = false;
         if (this.status == ProjectStatus.ACKNOWLEDGED) this.status = ProjectStatus.ASSIGNED;
     }
+    public void updateRepositoryUrl(String repositoryUrl) { this.repositoryUrl = repositoryUrl; }
     public void updateDetails(String name, String description, LocalDate startDate, LocalDate deadline) {
         this.name = name;
         this.description = description;
@@ -128,6 +133,7 @@ public class Project {
     public String getDescription() { return description; }
     public LocalDate getStartDate() { return startDate; }
     public LocalDate getDeadline() { return deadline; }
+    public String getRepositoryUrl() { return repositoryUrl; }
     public ProjectStatus getStatus() { return status; }
     public boolean isAcknowledged() { return acknowledged; }
     public ProjectAssignmentStatus getAssignmentStatus() { return assignmentStatus; }
