@@ -6,6 +6,7 @@ import com.neuroforge.nexus.api.dto.ProjectAssignmentResponseRequest;
 import com.neuroforge.nexus.api.dto.ProjectManagerRequest;
 import com.neuroforge.nexus.api.dto.ProjectMemberRequest;
 import com.neuroforge.nexus.api.dto.ProjectMemberResponse;
+import com.neuroforge.nexus.api.dto.ProjectDevOpsAssignmentResponse;
 import com.neuroforge.nexus.api.dto.ProjectResponse;
 import com.neuroforge.nexus.api.dto.ProjectUpdateRequest;
 import com.neuroforge.nexus.api.dto.ProjectWorkspaceStatusRequest;
@@ -138,6 +139,26 @@ public class ProjectController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void removeMember(@PathVariable UUID projectId, @PathVariable UUID userId) {
         projects.removeMember(projectId, userId);
+    }
+
+    @GetMapping("/{projectId}/devops-assignees")
+    public List<ProjectDevOpsAssignmentResponse> devopsAssignees(@PathVariable UUID projectId) {
+        return projects.devopsAssignees(projectId);
+    }
+
+    @PostMapping("/{projectId}/devops-assignees")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ProjectDevOpsAssignmentResponse assignDevOpsEngineer(
+            @PathVariable UUID projectId,
+            @Valid @RequestBody ProjectMemberRequest request
+    ) {
+        return projects.assignDevOpsEngineer(projectId, request.userId());
+    }
+
+    @DeleteMapping("/{projectId}/devops-assignees/{userId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void removeDevOpsEngineer(@PathVariable UUID projectId, @PathVariable UUID userId) {
+        projects.removeDevOpsEngineer(projectId, userId);
     }
 
     @GetMapping("/{projectId}/assignment-history")
