@@ -54,7 +54,7 @@ class ProjectServiceTest {
                 AccountStatus.APPROVED);
         User admin = new User("Administrator", "admin@example.test", "hash", Role.ADMIN, AccountStatus.APPROVED);
         Project project = new Project("Project", "Description", LocalDate.now(), LocalDate.now().plusDays(1),
-                manager, admin);
+                null, manager, admin);
         project.changeWorkspaceStatus(WorkspaceProjectStatus.ACTIVE);
         when(currentUser.require()).thenReturn(admin);
         when(projects.findByIdAndArchivedAtIsNull(projectId)).thenReturn(Optional.of(project));
@@ -74,7 +74,7 @@ class ProjectServiceTest {
                 AccountStatus.APPROVED);
         User admin = new User("Administrator", "admin@example.test", "hash", Role.ADMIN, AccountStatus.APPROVED);
         Project project = new Project("Project", "Description", LocalDate.now(), LocalDate.now().plusDays(1),
-                manager, admin);
+                null, manager, admin);
         project.changeWorkspaceStatus(WorkspaceProjectStatus.ACTIVE);
         when(currentUser.require()).thenReturn(admin);
         when(projects.findByIdAndArchivedAtIsNull(projectId)).thenReturn(Optional.of(project));
