@@ -5,6 +5,7 @@ import com.neuroforge.nexus.api.dto.TestCaseRequest;
 import com.neuroforge.nexus.api.dto.TestCaseResponse;
 import com.neuroforge.nexus.project.Project;
 import com.neuroforge.nexus.project.ProjectRepository;
+import com.neuroforge.nexus.project.ProjectMemberRepository;
 import com.neuroforge.nexus.project.ProjectTesterAssignmentRepository;
 import com.neuroforge.nexus.security.CurrentUser;
 import com.neuroforge.nexus.user.Role;
@@ -21,13 +22,16 @@ public class TestCaseService {
     private final TestCaseRepository testCases;
     private final ProjectRepository projects;
     private final ProjectTesterAssignmentRepository testerAssignments;
+    private final ProjectMemberRepository projectMembers;
     private final CurrentUser currentUser;
 
     public TestCaseService(TestCaseRepository testCases, ProjectRepository projects,
-                           ProjectTesterAssignmentRepository testerAssignments, CurrentUser currentUser) {
+                           ProjectTesterAssignmentRepository testerAssignments, ProjectMemberRepository projectMembers,
+                           CurrentUser currentUser) {
         this.testCases = testCases;
         this.projects = projects;
         this.testerAssignments = testerAssignments;
+        this.projectMembers = projectMembers;
         this.currentUser = currentUser;
     }
 
@@ -90,6 +94,7 @@ public class TestCaseService {
             case ADMIN -> true;
             case PROJECT_MANAGER -> project.getManager().getId().equals(actor.getId());
             case TESTER -> testerAssignments.existsByProjectIdAndUserId(project.getId(), actor.getId());
+            case DEVELOPER -> projectMembers.existsByProjectIdAndUserId(project.getId(), actor.getId());
             default -> false;
         };
         if (!allowed) throw new DomainException(HttpStatus.FORBIDDEN, "You cannot access test cases for this project.");
