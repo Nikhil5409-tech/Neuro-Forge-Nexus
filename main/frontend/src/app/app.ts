@@ -6,6 +6,7 @@ import {
   ProjectAssignmentHistory,
   ProjectMember,
   ProjectDevOpsAssignment,
+  ProjectTesterAssignment,
   ProjectWorkspaceStatus,
   Sprint,
   SprintProgress,
@@ -47,6 +48,7 @@ export class App implements OnInit {
   developers: User[] = [];
   managers: User[] = [];
   devopsEngineers: User[] = [];
+  testers: User[] = [];
   projects: WorkspaceProject[] = [];
   tasks: ProjectTask[] = [];
   workspaceTasks: WorkspaceTask[] = [];
@@ -54,6 +56,7 @@ export class App implements OnInit {
   notifications: NotificationItem[] = [];
   projectMembers: Record<string, ProjectMember[]> = {};
   projectDevOpsAssignments: Record<string, ProjectDevOpsAssignment[]> = {};
+  projectTesterAssignments: Record<string, ProjectTesterAssignment[]> = {};
   projectHistory: ProjectAssignmentHistory[] = [];
   taskHistory: TaskHistory[] = [];
   historyTaskTitle = '';
@@ -77,6 +80,7 @@ export class App implements OnInit {
   projectMemberId = '';
   projectRemoveMemberId = '';
   projectDevOpsEngineerId = '';
+  projectTesterId = '';
   sprintTaskId = '';
 
   authData = { fullName: '', email: '', password: '', role: 'DEVELOPER' as Exclude<Role, 'ADMIN'>, skills: '' };
@@ -360,7 +364,9 @@ export class App implements OnInit {
     this.developers = [];
     this.managers = [];
     this.devopsEngineers = [];
+    this.testers = [];
     this.projectDevOpsAssignments = {};
+    this.projectTesterAssignments = {};
     this.authData = { fullName: '', email: '', password: '', role: 'DEVELOPER', skills: '' };
     this.activeView = 'Overview';
   }
@@ -622,6 +628,30 @@ export class App implements OnInit {
       'DevOps project access removed.', () => this.loadProjectDevOpsAssignments(project.id));
   }
 
+  loadProjectTesterAssignments(projectId: string): void {
+    this.api.projectTesterAssignees(projectId).subscribe({
+      next: (assignments) => {
+        this.projectTesterAssignments = { ...this.projectTesterAssignments, [projectId]: assignments };
+        this.changeDetector.markForCheck();
+      },
+      error: (error: unknown) => this.setLoadError(error, 'Tester assignments could not be loaded.'),
+    });
+  }
+
+  assignTester(project: WorkspaceProject): void {
+    const userId = this.projectTesterId.trim();
+    if (!userId || !this.isAdmin) return;
+    this.perform(this.api.assignProjectTester(project.id, userId),
+      'Tester assigned to project.', () => this.loadProjectTesterAssignments(project.id));
+    this.projectTesterId = '';
+  }
+
+  removeTester(project: WorkspaceProject, userId: string): void {
+    if (!this.isAdmin || !userId.trim()) return;
+    this.perform(this.api.removeProjectTester(project.id, userId),
+      'Tester project access removed.', () => this.loadProjectTesterAssignments(project.id));
+  }
+
   addMember(project: WorkspaceProject): void {
     const userId = this.projectMemberId.trim();
     if (!userId) return;
@@ -814,6 +844,7 @@ export class App implements OnInit {
         this.developers = developers;
         this.managers = this.users.filter((user) => user.role === 'PROJECT_MANAGER' && user.status === 'APPROVED');
         this.devopsEngineers = this.users.filter((user) => user.role === 'DEVOPS_ENGINEER' && user.status === 'APPROVED');
+        this.testers = this.users.filter((user) => user.role === 'TESTER' && user.status === 'APPROVED');
         if (!this.selectedSprintId || !this.sprints.some((sprint) => sprint.id === this.selectedSprintId)) {
           this.selectedSprintId = this.sprints[0]?.id ?? '';
         }
