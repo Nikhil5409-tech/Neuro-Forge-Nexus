@@ -1,6 +1,7 @@
 package com.neuroforge.nexus.testing;
 
 import com.neuroforge.nexus.project.Project;
+import com.neuroforge.nexus.task.ProjectTask;
 import com.neuroforge.nexus.user.User;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -30,6 +31,14 @@ public class TestCase {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "project_id", nullable = false)
     private Project project;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "task_id")
+    private ProjectTask task;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "assigned_developer_id")
+    private User assignedDeveloper;
 
     @Column(nullable = false, length = 180)
     private String title;
@@ -67,9 +76,11 @@ public class TestCase {
 
     protected TestCase() { }
 
-    public TestCase(Project project, String title, String description, String preconditions,
+    public TestCase(Project project, ProjectTask task, User assignedDeveloper, String title, String description, String preconditions,
                     String testSteps, String expectedResult, TestCasePriority priority, User createdBy) {
         this.project = project;
+        this.task = task;
+        this.assignedDeveloper = assignedDeveloper;
         this.title = title;
         this.description = description;
         this.preconditions = preconditions;
@@ -89,10 +100,17 @@ public class TestCase {
         this.priority = priority;
     }
 
+    public void assignTask(ProjectTask task, User assignedDeveloper) {
+        this.task = task;
+        this.assignedDeveloper = assignedDeveloper;
+    }
+
     public void archive() { this.archivedAt = Instant.now(); }
 
     public UUID getId() { return id; }
     public Project getProject() { return project; }
+    public ProjectTask getTask() { return task; }
+    public User getAssignedDeveloper() { return assignedDeveloper; }
     public String getTitle() { return title; }
     public String getDescription() { return description; }
     public String getPreconditions() { return preconditions; }
