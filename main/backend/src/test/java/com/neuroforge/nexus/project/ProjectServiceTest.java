@@ -38,6 +38,8 @@ class ProjectServiceTest {
     @Mock
     private ProjectMemberRepository members;
     @Mock
+    private ProjectDevOpsAssignmentRepository devopsAssignments;
+    @Mock
     private ProjectAssignmentHistoryRepository assignmentHistory;
     @Mock
     private SprintRepository sprints;
