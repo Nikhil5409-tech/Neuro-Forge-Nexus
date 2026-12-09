@@ -8,6 +8,7 @@ import type {
   ProjectAssignmentHistory,
   ProjectMember,
   ProjectDevOpsAssignment,
+  ProjectTesterAssignment,
   ProjectWorkspaceStatus,
   Sprint,
   SprintProgress,
@@ -201,6 +202,22 @@ export class ApiService {
   removeProjectDevOpsEngineer(projectId: string, userId: string): Observable<void> {
     return this.http.delete<void>(
       `${this.baseUrl}/projects/${encodeURIComponent(projectId)}/devops-assignees/${encodeURIComponent(userId)}`,
+    );
+  }
+
+  projectTesterAssignees(projectId: string): Observable<ProjectTesterAssignment[]> {
+    return this.http.get<ProjectTesterAssignment[]>(`${this.baseUrl}/projects/${encodeURIComponent(projectId)}/tester-assignees`);
+  }
+
+  assignProjectTester(projectId: string, userId: string): Observable<ProjectTesterAssignment> {
+    return this.http.post<ProjectTesterAssignment>(
+      `${this.baseUrl}/projects/${encodeURIComponent(projectId)}/tester-assignees`, { userId },
+    );
+  }
+
+  removeProjectTester(projectId: string, userId: string): Observable<void> {
+    return this.http.delete<void>(
+      `${this.baseUrl}/projects/${encodeURIComponent(projectId)}/tester-assignees/${encodeURIComponent(userId)}`,
     );
   }
 
