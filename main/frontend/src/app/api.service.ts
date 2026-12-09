@@ -39,6 +39,7 @@ export interface Project {
   progress: number;
   managerName?: string;
   acknowledged?: boolean;
+  repositoryUrl?: string;
 }
 
 export interface ProjectTask {
@@ -147,6 +148,7 @@ export class ApiService {
     startDate: string;
     deadline: string;
     managerId: string;
+    repositoryUrl: string;
   }): Observable<WorkspaceProject> {
     return this.http.post<WorkspaceProject>(`${this.baseUrl}/projects`, request);
   }
@@ -156,6 +158,7 @@ export class ApiService {
     description: string;
     startDate: string;
     expectedEndDate: string;
+    repositoryUrl: string;
   }): Observable<WorkspaceProject> {
     return this.http.put<WorkspaceProject>(`${this.baseUrl}/projects/${encodeURIComponent(projectId)}`, request);
   }
