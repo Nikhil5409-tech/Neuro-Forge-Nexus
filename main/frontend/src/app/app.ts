@@ -5,6 +5,7 @@ import { ApiService, LoginResponse, NotificationItem, ProjectTask, TaskPriority,
 import {
   ProjectAssignmentHistory,
   ProjectMember,
+  ProjectDevOpsAssignment,
   ProjectWorkspaceStatus,
   Sprint,
   SprintProgress,
@@ -45,12 +46,14 @@ export class App implements OnInit {
   pendingUsers: User[] = [];
   developers: User[] = [];
   managers: User[] = [];
+  devopsEngineers: User[] = [];
   projects: WorkspaceProject[] = [];
   tasks: ProjectTask[] = [];
   workspaceTasks: WorkspaceTask[] = [];
   sprints: Sprint[] = [];
   notifications: NotificationItem[] = [];
   projectMembers: Record<string, ProjectMember[]> = {};
+  projectDevOpsAssignments: Record<string, ProjectDevOpsAssignment[]> = {};
   projectHistory: ProjectAssignmentHistory[] = [];
   taskHistory: TaskHistory[] = [];
   historyTaskTitle = '';
@@ -73,6 +76,7 @@ export class App implements OnInit {
   editingSprintId = '';
   projectMemberId = '';
   projectRemoveMemberId = '';
+  projectDevOpsEngineerId = '';
   sprintTaskId = '';
 
   authData = { fullName: '', email: '', password: '', role: 'DEVELOPER' as Exclude<Role, 'ADMIN'>, skills: '' };
@@ -355,6 +359,8 @@ export class App implements OnInit {
     this.pendingUsers = [];
     this.developers = [];
     this.managers = [];
+    this.devopsEngineers = [];
+    this.projectDevOpsAssignments = {};
     this.authData = { fullName: '', email: '', password: '', role: 'DEVELOPER', skills: '' };
     this.activeView = 'Overview';
   }
@@ -592,6 +598,30 @@ export class App implements OnInit {
     });
   }
 
+  loadProjectDevOpsAssignments(projectId: string): void {
+    this.api.projectDevOpsAssignees(projectId).subscribe({
+      next: (assignments) => {
+        this.projectDevOpsAssignments = { ...this.projectDevOpsAssignments, [projectId]: assignments };
+        this.changeDetector.markForCheck();
+      },
+      error: (error: unknown) => this.setLoadError(error, 'DevOps assignments could not be loaded.'),
+    });
+  }
+
+  assignDevOpsEngineer(project: WorkspaceProject): void {
+    const userId = this.projectDevOpsEngineerId.trim();
+    if (!userId || !this.isAdmin) return;
+    this.perform(this.api.assignProjectDevOpsEngineer(project.id, userId),
+      'DevOps Engineer assigned to project.', () => this.loadProjectDevOpsAssignments(project.id));
+    this.projectDevOpsEngineerId = '';
+  }
+
+  removeDevOpsEngineer(project: WorkspaceProject, userId: string): void {
+    if (!this.isAdmin || !userId.trim()) return;
+    this.perform(this.api.removeProjectDevOpsEngineer(project.id, userId),
+      'DevOps project access removed.', () => this.loadProjectDevOpsAssignments(project.id));
+  }
+
   addMember(project: WorkspaceProject): void {
     const userId = this.projectMemberId.trim();
     if (!userId) return;
@@ -783,6 +813,7 @@ export class App implements OnInit {
         this.pendingUsers = this.users.filter((user) => user.status === 'PENDING');
         this.developers = developers;
         this.managers = this.users.filter((user) => user.role === 'PROJECT_MANAGER' && user.status === 'APPROVED');
+        this.devopsEngineers = this.users.filter((user) => user.role === 'DEVOPS_ENGINEER' && user.status === 'APPROVED');
         if (!this.selectedSprintId || !this.sprints.some((sprint) => sprint.id === this.selectedSprintId)) {
           this.selectedSprintId = this.sprints[0]?.id ?? '';
         }
