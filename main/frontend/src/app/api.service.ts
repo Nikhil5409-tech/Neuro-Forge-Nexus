@@ -158,7 +158,7 @@ export class ApiService {
     description: string;
     startDate: string;
     expectedEndDate: string;
-    repositoryUrl: string;
+    repositoryUrl: string | null;
   }): Observable<WorkspaceProject> {
     return this.http.put<WorkspaceProject>(`${this.baseUrl}/projects/${encodeURIComponent(projectId)}`, request);
   }
