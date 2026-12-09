@@ -20,6 +20,7 @@ import type {
   WorkspaceTaskFilters,
   TaskHistory,
   TestCase,
+  TestCaseTaskOption,
 } from './workspace.models';
 
 export interface User {
