@@ -16,6 +16,8 @@ import {
   WorkspaceProject,
   WorkspaceRole,
   WorkspaceTask,
+  TestCase,
+  TestCasePriority,
 } from './workspace.models';
 import { allowedNextStatuses, canTransitionTask, groupTasksByStatus } from './task-board';
 
@@ -59,6 +61,11 @@ export class App implements OnInit {
   projectTesterAssignments: Record<string, ProjectTesterAssignment[]> = {};
   projectHistory: ProjectAssignmentHistory[] = [];
   taskHistory: TaskHistory[] = [];
+  testCases: TestCase[] = [];
+  selectedTestCaseProjectId = '';
+  showTestCaseForm = false;
+  editingTestCaseId = '';
+  testCaseData = { title: '', description: '', preconditions: '', testSteps: '', expectedResult: '', priority: 'MEDIUM' as TestCasePriority };
   historyTaskTitle = '';
   historyProjectName = '';
   selectedSprintId = '';
@@ -92,6 +99,7 @@ export class App implements OnInit {
   readonly navigation = [
     { label: 'Overview', icon: '◫', roles: ['ADMIN', 'PROJECT_MANAGER', 'DEVELOPER', 'TESTER', 'DEVOPS_ENGINEER'] },
     { label: 'Projects', icon: '▦', roles: ['ADMIN', 'PROJECT_MANAGER', 'DEVELOPER', 'TESTER', 'DEVOPS_ENGINEER'] },
+    { label: 'Test cases', icon: '✓', roles: ['ADMIN', 'PROJECT_MANAGER', 'TESTER'] },
     { label: 'Approvals', icon: '✓', roles: ['ADMIN'] },
     { label: 'Users', icon: '♙', roles: ['ADMIN'] },
     { label: 'Team', icon: '♧', roles: ['ADMIN', 'PROJECT_MANAGER'] },
@@ -338,6 +346,10 @@ export class App implements OnInit {
     this.activeView = view;
     this.menuOpen = false;
     this.notice = '';
+    if (view === 'Test cases') {
+      if (!this.selectedTestCaseProjectId || !this.projects.some((project) => project.id === this.selectedTestCaseProjectId)) this.selectedTestCaseProjectId = this.projects[0]?.id ?? '';
+      if (this.selectedTestCaseProjectId) this.loadTestCases(this.selectedTestCaseProjectId);
+    }
   }
 
   refreshWorkspace(): void {
@@ -357,6 +369,10 @@ export class App implements OnInit {
     this.projectMembers = {};
     this.projectHistory = [];
     this.taskHistory = [];
+    this.testCases = [];
+    this.selectedTestCaseProjectId = '';
+    this.showTestCaseForm = false;
+    this.editingTestCaseId = '';
     this.activeSprintTasks = [];
     this.activeSprintProgress = null;
     this.selectedSprintId = '';
@@ -448,6 +464,7 @@ export class App implements OnInit {
     this.showProjectForm = false;
     this.showTaskForm = false;
     this.showSprintForm = false;
+    this.showTestCaseForm = false;
     this.modalError = '';
     this.editingProjectId = '';
     this.editingTaskId = '';
@@ -733,6 +750,39 @@ export class App implements OnInit {
     }
   }
 
+  loadTestCases(projectId: string): void {
+    this.selectedTestCaseProjectId = projectId;
+    if (!projectId) { this.testCases = []; return; }
+    this.api.testCases(projectId).subscribe({
+      next: (items) => { this.testCases = items; this.changeDetector.markForCheck(); },
+      error: (error: unknown) => this.setLoadError(error, 'Test cases could not be loaded.'),
+    });
+  }
+
+  openTestCaseForm(testCase?: TestCase): void {
+    this.modalError = '';
+    this.editingTestCaseId = testCase?.id ?? '';
+    this.testCaseData = testCase ? { title: testCase.title, description: testCase.description, preconditions: testCase.preconditions ?? '', testSteps: testCase.testSteps, expectedResult: testCase.expectedResult, priority: testCase.priority } : { title: '', description: '', preconditions: '', testSteps: '', expectedResult: '', priority: 'MEDIUM' };
+    this.showTestCaseForm = true;
+  }
+
+  saveTestCase(): void {
+    const request = { projectId: this.selectedTestCaseProjectId, ...this.testCaseData, title: this.testCaseData.title.trim(), description: this.testCaseData.description.trim(), testSteps: this.testCaseData.testSteps.trim(), expectedResult: this.testCaseData.expectedResult.trim() };
+    const action = this.editingTestCaseId ? this.api.updateTestCase(this.editingTestCaseId, request) : this.api.createTestCase(request);
+    this.busy = true;
+    action.subscribe({
+      next: () => { this.busy = false; this.showTestCaseForm = false; this.notice = this.editingTestCaseId ? 'Test case updated.' : 'Test case created.'; this.loadTestCases(this.selectedTestCaseProjectId); this.changeDetector.markForCheck(); },
+      error: (error: unknown) => { this.busy = false; this.modalError = this.errorMessage(error, 'The test case could not be saved.'); this.changeDetector.markForCheck(); },
+    });
+  }
+
+  archiveTestCase(testCase: TestCase): void {
+    if (!window.confirm(`Archive “${testCase.title}”?`)) return;
+    this.api.archiveTestCase(testCase.id).subscribe({
+      next: () => { this.notice = 'Test case archived.'; this.loadTestCases(this.selectedTestCaseProjectId); },
+      error: (error: unknown) => this.setLoadError(error, 'The test case could not be archived.'),
+    });
+  }
   markRead(item: NotificationItem): void {
     if (item.read) return;
     this.api.markNotificationRead(item.id).subscribe({
