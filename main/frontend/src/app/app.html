@@ -158,9 +158,9 @@
             </section>
           }
           @if (currentUser?.role === 'DEVOPS_ENGINEER') {
-            <section class="panel future-panel"><div class="future-symbol">✳</div><div><span class="section-kicker">COMING IN A FUTURE MILESTONE</span><h2>{{ currentUser?.role === 'TESTER' ? 'Testing workspace' : 'Delivery operations' }}</h2><p>{{ currentUser?.role === 'TESTER' ? 'Test plans, runs and quality insights will live here.' : 'A home for the systems that keep delivery moving.' }}</p></div><span class="future-tag">ON THE ROADMAP</span></section>
+            <section class="panel future-panel"><div class="future-symbol">✳</div><div><span class="section-kicker">COMING IN A FUTURE MILESTONE</span><h2>Delivery operations</h2><p>A home for the systems that keep delivery moving.</p></div><span class="future-tag">ON THE ROADMAP</span></section>
             <section class="integration-grid">
-              @for (section of (currentUser?.role === 'TESTER' ? testingSections : deliverySections); track section) {
+              @for (section of deliverySections; track section) {
                 <article class="integration-card"><span class="integration-mark">◌</span><strong>{{ section }}</strong><small>Available in a future milestone</small><span class="integration-status">NOT CONNECTED</span></article>
               }
             </section>
