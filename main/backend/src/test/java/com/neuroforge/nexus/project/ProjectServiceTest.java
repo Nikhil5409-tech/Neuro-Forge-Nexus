@@ -40,6 +40,8 @@ class ProjectServiceTest {
     @Mock
     private ProjectDevOpsAssignmentRepository devopsAssignments;
     @Mock
+    private ProjectTesterAssignmentRepository testerAssignments;
+    @Mock
     private ProjectAssignmentHistoryRepository assignmentHistory;
     @Mock
     private SprintRepository sprints;
@@ -57,6 +59,16 @@ class ProjectServiceTest {
 
         assertThrows(DomainException.class,
                 () -> projectService.assignDevOpsEngineer(UUID.randomUUID(), UUID.randomUUID()));
+    }
+
+    @Test
+    void onlyAdminsCanAssignTestersToProjects() {
+        User manager = new User("Manager", "manager@example.test", "hash", Role.PROJECT_MANAGER,
+                AccountStatus.APPROVED);
+        when(currentUser.require()).thenReturn(manager);
+
+        assertThrows(DomainException.class,
+                () -> projectService.assignTester(UUID.randomUUID(), UUID.randomUUID()));
     }
 
     @Test
