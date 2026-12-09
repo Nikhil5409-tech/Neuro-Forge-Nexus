@@ -99,6 +99,14 @@ export interface ProjectMember {
   addedByName: string;
 }
 
+export interface ProjectDevOpsAssignment {
+  userId: string;
+  fullName: string;
+  email: string;
+  assignedAt: string;
+  assignedByName: string;
+}
+
 export interface ProjectAssignmentHistory {
   id: string;
   previousManagerName: string | null;
