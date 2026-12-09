@@ -50,6 +50,16 @@ class ProjectServiceTest {
     private ProjectService projectService;
 
     @Test
+    void onlyAdminsCanAssignDevOpsEngineersToProjects() {
+        User manager = new User("Manager", "manager@example.test", "hash", Role.PROJECT_MANAGER,
+                AccountStatus.APPROVED);
+        when(currentUser.require()).thenReturn(manager);
+
+        assertThrows(DomainException.class,
+                () -> projectService.assignDevOpsEngineer(UUID.randomUUID(), UUID.randomUUID()));
+    }
+
+    @Test
     void preventsCompletionWhileAnyActiveTaskIsUnfinished() {
         UUID projectId = UUID.randomUUID();
         User manager = new User("Manager", "manager@example.test", "hash", Role.PROJECT_MANAGER,
