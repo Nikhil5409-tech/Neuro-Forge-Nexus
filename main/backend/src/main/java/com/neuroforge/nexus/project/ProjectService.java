@@ -105,6 +105,7 @@ public class ProjectService {
                 request.description().trim(),
                 request.startDate(),
                 request.deadline(),
+                request.repositoryUrl(),
                 manager,
                 admin
         ));
@@ -133,6 +134,11 @@ public class ProjectService {
         if (invalidatesTasks) {
             throw new DomainException(HttpStatus.CONFLICT,
                     "Update or archive active tasks before changing the project dates.");
+        }
+        if (actor.getRole() == Role.ADMIN && request.repositoryUrl() != null) {
+            project.updateRepositoryUrl(request.repositoryUrl().trim());
+        } else if (request.repositoryUrl() != null && !request.repositoryUrl().equals(project.getRepositoryUrl())) {
+            throw new DomainException(HttpStatus.FORBIDDEN, "Only administrators can change the GitHub repository URL.");
         }
         project.updateDetails(request.name().trim(), request.description().trim(),
                 request.startDate(), request.expectedEndDate());
