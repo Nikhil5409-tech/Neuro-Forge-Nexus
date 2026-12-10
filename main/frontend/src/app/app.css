@@ -11,3 +11,103 @@
   font-weight: 700;
   white-space: nowrap;
 }
+
+.execution-panel {
+  margin-top: 1rem;
+  padding: 1rem;
+  border: 1px solid #e5eaf2;
+  border-radius: 14px;
+  background: #fbfcfe;
+}
+
+.execution-panel-header,
+.execution-entry-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.execution-panel-title {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.execution-panel-title small,
+.execution-entry small,
+.execution-access-note {
+  color: #64748b;
+  font-size: 0.78rem;
+}
+
+.execution-count {
+  flex: 0 0 auto;
+  padding: 0.25rem 0.65rem;
+  border: 1px solid #dbe3ee;
+  border-radius: 999px;
+  background: #fff;
+  color: #475569;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.execution-list {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0.85rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.execution-entry {
+  padding: 0.75rem 0.85rem;
+  border: 1px solid #e8edf4;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.execution-entry p {
+  margin: 0.55rem 0 0.35rem;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.execution-entry small {
+  display: block;
+  margin-top: 0.25rem;
+}
+
+.execution-empty {
+  margin: 0.8rem 0;
+  color: #64748b;
+  font-size: 0.85rem;
+}
+
+.execution-access-note {
+  display: block;
+  margin-top: 0.5rem;
+}
+
+.execution-form {
+  display: grid;
+  gap: 0.55rem;
+  margin-top: 0.85rem;
+  padding: 1rem;
+  border: 1px solid #dbe3ee;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.execution-form h3 {
+  margin: 0 0 0.25rem;
+}
+
+@media (max-width: 640px) {
+  .execution-panel-header {
+    align-items: flex-start;
+  }
+
+  .execution-entry-top {
+    align-items: flex-start;
+  }
+}
