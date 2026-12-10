@@ -19,6 +19,11 @@ import {
   TestCase,
   TestCasePriority,
   TestCaseTaskOption,
+  TestExecution,
+  TestExecutionStatus,
+  BugReport,
+  BugReportSeverity,
+  BugReportStatus,
 } from './workspace.models';
 import { allowedNextStatuses, canTransitionTask, groupTasksByStatus } from './task-board';
 
@@ -64,6 +69,15 @@ export class App implements OnInit {
   taskHistory: TaskHistory[] = [];
   testCases: TestCase[] = [];
   testCaseTasks: TestCaseTaskOption[] = [];
+  executionsByCase: Record<string, TestExecution[]> = {};
+  executingTestCaseId = '';
+  executionData = { status: 'PASS' as TestExecutionStatus, actualResult: '', notes: '' };
+  failedTestCaseId = '';
+  failedExecutionId = '';
+  showBugForm = false;
+  bugData = { title: '', description: '', severity: 'MEDIUM' as BugReportSeverity };
+  bugReports: BugReport[] = [];
+  selectedBugProjectId = '';
   selectedTestCaseProjectId = '';
   showTestCaseForm = false;
   editingTestCaseId = '';
@@ -102,6 +116,7 @@ export class App implements OnInit {
     { label: 'Overview', icon: '◫', roles: ['ADMIN', 'PROJECT_MANAGER', 'DEVELOPER', 'TESTER', 'DEVOPS_ENGINEER'] },
     { label: 'Projects', icon: '▦', roles: ['ADMIN', 'PROJECT_MANAGER', 'DEVELOPER', 'TESTER', 'DEVOPS_ENGINEER'] },
     { label: 'Test cases', icon: '✓', roles: ['ADMIN', 'PROJECT_MANAGER', 'DEVELOPER', 'TESTER'] },
+    { label: 'Bug reports', icon: '⚑', roles: ['ADMIN', 'PROJECT_MANAGER', 'DEVELOPER', 'TESTER'] },
     { label: 'Approvals', icon: '✓', roles: ['ADMIN'] },
     { label: 'Users', icon: '♙', roles: ['ADMIN'] },
     { label: 'Team', icon: '♧', roles: ['ADMIN', 'PROJECT_MANAGER'] },
@@ -352,6 +367,10 @@ export class App implements OnInit {
       if (!this.selectedTestCaseProjectId || !this.projects.some((project) => project.id === this.selectedTestCaseProjectId)) this.selectedTestCaseProjectId = this.projects[0]?.id ?? '';
       if (this.selectedTestCaseProjectId) this.loadTestCases(this.selectedTestCaseProjectId);
     }
+    if (view === 'Bug reports') {
+      if (!this.selectedBugProjectId || !this.projects.some((project) => project.id === this.selectedBugProjectId)) this.selectedBugProjectId = this.projects[0]?.id ?? '';
+      if (this.selectedBugProjectId) this.loadBugReports(this.selectedBugProjectId);
+    }
   }
 
   refreshWorkspace(): void {
@@ -373,6 +392,13 @@ export class App implements OnInit {
     this.taskHistory = [];
     this.testCases = [];
     this.testCaseTasks = [];
+    this.executionsByCase = {};
+    this.executingTestCaseId = '';
+    this.failedTestCaseId = '';
+    this.failedExecutionId = '';
+    this.bugReports = [];
+    this.selectedBugProjectId = '';
+    this.showBugForm = false;
     this.selectedTestCaseProjectId = '';
     this.showTestCaseForm = false;
     this.editingTestCaseId = '';
@@ -757,8 +783,82 @@ export class App implements OnInit {
     this.selectedTestCaseProjectId = projectId;
     if (!projectId) { this.testCases = []; return; }
     this.api.testCases(projectId).subscribe({
-      next: (items) => { this.testCases = items; this.changeDetector.markForCheck(); },
+      next: (items) => {
+        this.testCases = items;
+        for (const item of items) this.loadTestExecutions(item.id);
+        this.changeDetector.markForCheck();
+      },
       error: (error: unknown) => this.setLoadError(error, 'Test cases could not be loaded.'),
+    });
+  }
+
+  loadTestExecutions(testCaseId: string): void {
+    this.api.testExecutions(testCaseId).subscribe({
+      next: (items) => { this.executionsByCase = { ...this.executionsByCase, [testCaseId]: items }; this.changeDetector.markForCheck(); },
+      error: (error: unknown) => this.setLoadError(error, 'Execution history could not be loaded.'),
+    });
+  }
+
+  startExecution(testCase: TestCase): void {
+    this.executingTestCaseId = testCase.id;
+    this.executionData = { status: 'PASS', actualResult: '', notes: '' };
+    this.showBugForm = false;
+  }
+
+  saveExecution(testCase: TestCase): void {
+    this.api.createTestExecution({ testCaseId: testCase.id, ...this.executionData }).subscribe({
+      next: (execution) => {
+        this.notice = 'Execution recorded: ' + execution.status + '.';
+        this.executingTestCaseId = '';
+        this.loadTestExecutions(testCase.id);
+        if (execution.status === 'FAIL') {
+          this.failedTestCaseId = testCase.id;
+          this.failedExecutionId = execution.id;
+          this.bugData = { title: 'Bug: ' + testCase.title, description: '', severity: 'MEDIUM' };
+        }
+        this.changeDetector.markForCheck();
+      },
+      error: (error: unknown) => this.setLoadError(error, 'Test execution could not be saved.'),
+    });
+  }
+
+  openBugForm(testCase: TestCase): void {
+    this.failedTestCaseId = testCase.id;
+    this.showBugForm = true;
+    if (!this.bugData.title) this.bugData.title = 'Bug: ' + testCase.title;
+  }
+
+  saveBugReport(): void {
+    this.api.createBugReport({ testCaseId: this.failedTestCaseId, executionId: this.failedExecutionId, ...this.bugData }).subscribe({
+      next: () => {
+        this.notice = 'Bug report created and the assigned Developer was notified.';
+        this.showBugForm = false;
+        this.failedTestCaseId = '';
+        this.failedExecutionId = '';
+        this.loadBugReports(this.selectedTestCaseProjectId);
+        this.changeDetector.markForCheck();
+      },
+      error: (error: unknown) => this.setLoadError(error, 'Bug report could not be created.'),
+    });
+  }
+
+  loadBugReports(projectId: string): void {
+    this.selectedBugProjectId = projectId;
+    if (!projectId) { this.bugReports = []; return; }
+    this.api.bugReports(projectId).subscribe({
+      next: (items) => { this.bugReports = items; this.changeDetector.markForCheck(); },
+      error: (error: unknown) => this.setLoadError(error, 'Bug reports could not be loaded.'),
+    });
+  }
+
+  changeBugStatus(bug: BugReport, status: BugReportStatus): void {
+    this.api.updateBugReportStatus(bug.id, status).subscribe({
+      next: (updated) => {
+        this.bugReports = this.bugReports.map((item) => item.id === updated.id ? updated : item);
+        this.notice = 'Bug status updated to ' + status.replaceAll('_', ' ') + '.';
+        this.changeDetector.markForCheck();
+      },
+      error: (error: unknown) => this.setLoadError(error, 'Bug status could not be updated.'),
     });
   }
 
