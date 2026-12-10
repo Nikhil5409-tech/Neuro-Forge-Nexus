@@ -237,25 +237,63 @@
                       @if (testCase.preconditions) { <div class="task-meta"><span>Preconditions: {{ testCase.preconditions }}</span></div> }
                       <div class="task-meta"><span>Task: {{ testCase.taskTitle || 'Not linked' }}</span><span>Developer: {{ testCase.assignedDeveloperName || 'Not assigned' }}</span></div>
                       <div class="task-meta"><span>Steps: {{ testCase.testSteps }}</span><span>Expected: {{ testCase.expectedResult }}</span><span>Created by {{ testCase.createdByName }}</span></div>
-                      <div class="task-meta"><strong>Execution history</strong><span>{{ (executionsByCase[testCase.id] ?? []).length }} attempts</span></div>
-                      @for (execution of (executionsByCase[testCase.id] ?? []); track execution.id) {
-                        <div class="task-meta"><span [class]="statusClass(execution.status)">{{ execution.status }}</span><span>{{ execution.actualResult }}</span><span>By {{ execution.executedByName }} · {{ timeAgo(execution.executedAt) }}</span></div>
-                      }
-                      @if (currentUser?.role === 'TESTER' || isAdmin) {
-                        <div class="row-actions"><button class="button button-secondary button-small" (click)="startExecution(testCase)">＋ Record execution</button></div>
-                      }
-                      @if (executingTestCaseId === testCase.id) {
-                        <div class="panel full-panel">
-                          <h3>Record test execution</h3>
-                          <label class="field-label">Result</label>
-                          <select [(ngModel)]="executionData.status"><option value="PASS">Pass</option><option value="FAIL">Fail</option><option value="BLOCKED">Blocked</option></select>
-                          <label class="field-label">Actual result</label>
-                          <textarea [(ngModel)]="executionData.actualResult" rows="3" placeholder="What happened when you ran this test?"></textarea>
-                          <label class="field-label">Notes (optional)</label>
-                          <textarea [(ngModel)]="executionData.notes" rows="2" placeholder="Additional observations"></textarea>
-                          <div class="row-actions"><button class="button button-primary button-small" [disabled]="!executionData.actualResult.trim()" (click)="saveExecution(testCase)">Save execution</button><button class="button button-quiet button-small" (click)="executingTestCaseId = ''">Cancel</button></div>
+                      <section class="execution-panel" [attr.aria-label]="'Execution history for ' + testCase.title">
+                        <div class="execution-panel-header">
+                          <div class="execution-panel-title">
+                            <strong>Test execution history</strong>
+                            <small>Results recorded when this test case was run.</small>
+                          </div>
+                          <span class="execution-count">{{ (executionsByCase[testCase.id] ?? []).length }} {{ (executionsByCase[testCase.id] ?? []).length === 1 ? 'attempt' : 'attempts' }}</span>
                         </div>
-                      }
+                        @if (executionHistoryLoading[testCase.id]) {
+                          <p class="execution-empty">Loading execution history…</p>
+                        } @else if ((executionsByCase[testCase.id] ?? []).length > 0) {
+                          <ol class="execution-list">
+                            @for (execution of (executionsByCase[testCase.id] ?? []); track execution.id) {
+                              <li class="execution-entry">
+                                <div class="execution-entry-top">
+                                  <span [class]="statusClass(execution.status)">{{ execution.status }}</span>
+                                  <small>{{ timeAgo(execution.executedAt) }}</small>
+                                </div>
+                                <p>{{ execution.actualResult }}</p>
+                                @if (execution.notes) { <small>Notes: {{ execution.notes }}</small> }
+                                <small>Recorded by {{ execution.executedByName }}</small>
+                              </li>
+                            }
+                          </ol>
+                        } @else {
+                          <p class="execution-empty">No executions recorded yet.</p>
+                        }
+                        @if (currentUser?.role === 'TESTER' || isAdmin) {
+                          <div class="row-actions">
+                            <button class="button button-secondary button-small" type="button" (click)="startExecution(testCase)">＋ Record execution</button>
+                          </div>
+                          @if (currentUser?.role === 'TESTER') {
+                            <small class="execution-access-note">Testers must be assigned to this project to record an execution.</small>
+                          }
+                        } @else {
+                          <p class="execution-access-note">You can review these results. Recording executions is available to assigned testers and admins.</p>
+                        }
+                        @if (executingTestCaseId === testCase.id) {
+                          <div class="execution-form">
+                            <h3>Record test execution</h3>
+                            <label class="field-label" [for]="'executionStatus-' + testCase.id">Result</label>
+                            <select [id]="'executionStatus-' + testCase.id" [(ngModel)]="executionData.status">
+                              <option value="PASS">Pass</option>
+                              <option value="FAIL">Fail</option>
+                              <option value="BLOCKED">Blocked</option>
+                            </select>
+                            <label class="field-label" [for]="'executionActual-' + testCase.id">Actual result</label>
+                            <textarea [id]="'executionActual-' + testCase.id" [(ngModel)]="executionData.actualResult" rows="3" maxlength="4000" placeholder="What happened when you ran this test?"></textarea>
+                            <label class="field-label" [for]="'executionNotes-' + testCase.id">Notes (optional)</label>
+                            <textarea [id]="'executionNotes-' + testCase.id" [(ngModel)]="executionData.notes" rows="2" maxlength="4000" placeholder="Additional observations"></textarea>
+                            <div class="row-actions">
+                              <button class="button button-primary button-small" type="button" [disabled]="!executionData.actualResult.trim() || savingExecution" (click)="saveExecution(testCase)">{{ savingExecution ? 'Saving…' : 'Save execution' }}</button>
+                              <button class="button button-quiet button-small" type="button" [disabled]="savingExecution" (click)="executingTestCaseId = ''">Cancel</button>
+                            </div>
+                          </div>
+                        }
+                      </section>
                       @if (failedTestCaseId === testCase.id && failedExecutionId) {
                         <div class="row-actions"><button class="button button-primary button-small" (click)="openBugForm(testCase)">＋ Report bug from failed execution</button></div>
                       }
