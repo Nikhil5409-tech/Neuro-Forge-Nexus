@@ -37,11 +37,17 @@ public class BugReportService {
         User actor = access.requireUser();
         var project = projects.findByIdAndArchivedAtIsNull(projectId)
                 .orElseThrow(() -> new DomainException(HttpStatus.NOT_FOUND, "Project not found."));
-        access.requireView(actor, project, null);
-        List<BugReport> records = actor.getRole() == com.neuroforge.nexus.user.Role.DEVELOPER
-                ? bugs.findByAssignedDeveloperIdOrderByCreatedAtDesc(actor.getId()).stream()
-                    .filter(bug -> bug.getProject().getId().equals(projectId)).toList()
-                : bugs.findByProjectIdOrderByCreatedAtDesc(projectId);
+        List<BugReport> records;
+        if (actor.getRole() == com.neuroforge.nexus.user.Role.DEVELOPER) {
+            records = bugs.findByAssignedDeveloperIdOrderByCreatedAtDesc(actor.getId()).stream()
+                    .filter(bug -> bug.getProject().getId().equals(projectId)).toList();
+            if (records.isEmpty()) {
+                throw new DomainException(HttpStatus.FORBIDDEN, "No bugs are assigned to you in this project.");
+            }
+        } else {
+            access.requireView(actor, project, null);
+            records = bugs.findByProjectIdOrderByCreatedAtDesc(projectId);
+        }
         return records.stream().map(BugReportResponse::from).toList();
     }
 
@@ -74,21 +80,21 @@ public class BugReportService {
                 .orElseThrow(() -> new DomainException(HttpStatus.NOT_FOUND, "Bug report not found."));
         access.requireView(actor, bug.getProject(), bug.getAssignedDeveloper());
         boolean developer = bug.getAssignedDeveloper() != null && bug.getAssignedDeveloper().getId().equals(actor.getId());
-        boolean tester = actor.getRole() == com.neuroforge.nexus.user.Role.TESTER
-                && accessIsAssignedTester(actor, bug.getProject().getId());
+        boolean tester = access.isAssignedTester(actor, bug.getProject());
         boolean admin = actor.getRole() == com.neuroforge.nexus.user.Role.ADMIN;
-        if (developer || admin) {
-            if (status != BugReportStatus.IN_PROGRESS && status != BugReportStatus.FIXED && status != BugReportStatus.REOPENED) {
+        if (admin) {
+            // Admins may coordinate the full bug lifecycle.
+        } else if (developer) {
+            if (status != BugReportStatus.IN_PROGRESS && status != BugReportStatus.FIXED) {
                 throw new DomainException(HttpStatus.FORBIDDEN, "Developers can move bugs to In Progress or Fixed.");
             }
-        } else if (tester || admin) {
+        } else if (tester) {
             if (status != BugReportStatus.VERIFIED && status != BugReportStatus.REOPENED && status != BugReportStatus.CLOSED) {
                 throw new DomainException(HttpStatus.FORBIDDEN, "Testers can verify, reopen or close bugs.");
             }
         } else {
             throw new DomainException(HttpStatus.FORBIDDEN, "You cannot update this bug.");
         }
-        BugReportStatus previous = bug.getStatus();
         bug.changeStatus(status);
         if (status == BugReportStatus.FIXED && bug.getReportedBy() != null) {
             notifications.save(new Notification(bug.getReportedBy(), actor, bug.getExecution().getTestCase().getTask(),
@@ -97,21 +103,4 @@ public class BugReportService {
         return BugReportResponse.from(bug);
     }
 
-    private boolean accessIsAssignedTester(User actor, UUID projectId) {
-        return accessIsTesterAssigned(actor, projectId);
-    }
-
-    private boolean accessIsTesterAssigned(User actor, UUID projectId) {
-        return testerAssignments().existsByProjectIdAndUserId(projectId, actor.getId());
-    }
-
-    private com.neuroforge.nexus.project.ProjectTesterAssignmentRepository testerAssignments() {
-        try {
-            var field = TestingAccessService.class.getDeclaredField("testerAssignments");
-            field.setAccessible(true);
-            return (com.neuroforge.nexus.project.ProjectTesterAssignmentRepository) field.get(access);
-        } catch (ReflectiveOperationException exception) {
-            throw new IllegalStateException(exception);
-        }
-    }
 }
