@@ -154,3 +154,18 @@ export interface TestCaseTaskOption {
   developerId: string;
   developerName: string;
 }
+
+export type TestExecutionStatus = 'PASS' | 'FAIL' | 'BLOCKED';
+export interface TestExecution {
+  id: string; testCaseId: string; testCaseTitle: string; executedById: string;
+  executedByName: string; status: TestExecutionStatus; actualResult: string;
+  notes: string | null; executedAt: string;
+}
+export type BugReportSeverity = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+export type BugReportStatus = 'OPEN' | 'IN_PROGRESS' | 'FIXED' | 'VERIFIED' | 'REOPENED' | 'CLOSED';
+export interface BugReport {
+  id: string; projectId: string; projectName: string; testCaseId: string; testCaseTitle: string;
+  executionId: string; reportedById: string; reportedByName: string; assignedDeveloperId: string | null;
+  assignedDeveloperName: string | null; title: string; description: string; severity: BugReportSeverity;
+  status: BugReportStatus; createdAt: string; updatedAt: string; resolvedAt: string | null;
+}
