@@ -70,7 +70,9 @@ export class App implements OnInit {
   testCases: TestCase[] = [];
   testCaseTasks: TestCaseTaskOption[] = [];
   executionsByCase: Record<string, TestExecution[]> = {};
+  executionHistoryLoading: Record<string, boolean> = {};
   executingTestCaseId = '';
+  savingExecution = false;
   executionData = { status: 'PASS' as TestExecutionStatus, actualResult: '', notes: '' };
   failedTestCaseId = '';
   failedExecutionId = '';
@@ -393,7 +395,9 @@ export class App implements OnInit {
     this.testCases = [];
     this.testCaseTasks = [];
     this.executionsByCase = {};
+    this.executionHistoryLoading = {};
     this.executingTestCaseId = '';
+    this.savingExecution = false;
     this.failedTestCaseId = '';
     this.failedExecutionId = '';
     this.bugReports = [];
@@ -781,7 +785,15 @@ export class App implements OnInit {
 
   loadTestCases(projectId: string): void {
     this.selectedTestCaseProjectId = projectId;
-    if (!projectId) { this.testCases = []; return; }
+    this.testCases = [];
+    this.executionsByCase = {};
+    this.executionHistoryLoading = {};
+    this.executingTestCaseId = '';
+    this.savingExecution = false;
+    if (!projectId) {
+      this.changeDetector.markForCheck();
+      return;
+    }
     this.api.testCases(projectId).subscribe({
       next: (items) => {
         this.testCases = items;
@@ -793,21 +805,43 @@ export class App implements OnInit {
   }
 
   loadTestExecutions(testCaseId: string): void {
+    this.executionHistoryLoading = { ...this.executionHistoryLoading, [testCaseId]: true };
     this.api.testExecutions(testCaseId).subscribe({
-      next: (items) => { this.executionsByCase = { ...this.executionsByCase, [testCaseId]: items }; this.changeDetector.markForCheck(); },
-      error: (error: unknown) => this.setLoadError(error, 'Execution history could not be loaded.'),
+      next: (items) => {
+        this.executionsByCase = { ...this.executionsByCase, [testCaseId]: items };
+        this.executionHistoryLoading = { ...this.executionHistoryLoading, [testCaseId]: false };
+        this.changeDetector.markForCheck();
+      },
+      error: (error: unknown) => {
+        this.executionHistoryLoading = { ...this.executionHistoryLoading, [testCaseId]: false };
+        this.setLoadError(error, 'Execution history could not be loaded.');
+      },
     });
   }
 
   startExecution(testCase: TestCase): void {
+    if (!['ADMIN', 'TESTER'].includes(this.currentUser?.role ?? '')) return;
     this.executingTestCaseId = testCase.id;
     this.executionData = { status: 'PASS', actualResult: '', notes: '' };
+    this.savingExecution = false;
+    this.failedTestCaseId = '';
+    this.failedExecutionId = '';
     this.showBugForm = false;
   }
 
   saveExecution(testCase: TestCase): void {
-    this.api.createTestExecution({ testCaseId: testCase.id, ...this.executionData }).subscribe({
+    const actualResult = this.executionData.actualResult.trim();
+    if (!actualResult || this.savingExecution) return;
+
+    this.savingExecution = true;
+    this.api.createTestExecution({
+      testCaseId: testCase.id,
+      ...this.executionData,
+      actualResult,
+      notes: this.executionData.notes.trim(),
+    }).subscribe({
       next: (execution) => {
+        this.savingExecution = false;
         this.notice = 'Execution recorded: ' + execution.status + '.';
         this.executingTestCaseId = '';
         this.loadTestExecutions(testCase.id);
@@ -815,10 +849,16 @@ export class App implements OnInit {
           this.failedTestCaseId = testCase.id;
           this.failedExecutionId = execution.id;
           this.bugData = { title: 'Bug: ' + testCase.title, description: '', severity: 'MEDIUM' };
+        } else {
+          this.failedTestCaseId = '';
+          this.failedExecutionId = '';
         }
         this.changeDetector.markForCheck();
       },
-      error: (error: unknown) => this.setLoadError(error, 'Test execution could not be saved.'),
+      error: (error: unknown) => {
+        this.savingExecution = false;
+        this.setLoadError(error, 'Test execution could not be saved.');
+      },
     });
   }
 
