@@ -237,12 +237,80 @@
                       @if (testCase.preconditions) { <div class="task-meta"><span>Preconditions: {{ testCase.preconditions }}</span></div> }
                       <div class="task-meta"><span>Task: {{ testCase.taskTitle || 'Not linked' }}</span><span>Developer: {{ testCase.assignedDeveloperName || 'Not assigned' }}</span></div>
                       <div class="task-meta"><span>Steps: {{ testCase.testSteps }}</span><span>Expected: {{ testCase.expectedResult }}</span><span>Created by {{ testCase.createdByName }}</span></div>
+                      <div class="task-meta"><strong>Execution history</strong><span>{{ (executionsByCase[testCase.id] ?? []).length }} attempts</span></div>
+                      @for (execution of (executionsByCase[testCase.id] ?? []); track execution.id) {
+                        <div class="task-meta"><span [class]="statusClass(execution.status)">{{ execution.status }}</span><span>{{ execution.actualResult }}</span><span>By {{ execution.executedByName }} · {{ timeAgo(execution.executedAt) }}</span></div>
+                      }
+                      @if (currentUser?.role === 'TESTER' || isAdmin) {
+                        <div class="row-actions"><button class="button button-secondary button-small" (click)="startExecution(testCase)">＋ Record execution</button></div>
+                      }
+                      @if (executingTestCaseId === testCase.id) {
+                        <div class="panel full-panel">
+                          <h3>Record test execution</h3>
+                          <label class="field-label">Result</label>
+                          <select [(ngModel)]="executionData.status"><option value="PASS">Pass</option><option value="FAIL">Fail</option><option value="BLOCKED">Blocked</option></select>
+                          <label class="field-label">Actual result</label>
+                          <textarea [(ngModel)]="executionData.actualResult" rows="3" placeholder="What happened when you ran this test?"></textarea>
+                          <label class="field-label">Notes (optional)</label>
+                          <textarea [(ngModel)]="executionData.notes" rows="2" placeholder="Additional observations"></textarea>
+                          <div class="row-actions"><button class="button button-primary button-small" [disabled]="!executionData.actualResult.trim()" (click)="saveExecution(testCase)">Save execution</button><button class="button button-quiet button-small" (click)="executingTestCaseId = ''">Cancel</button></div>
+                        </div>
+                      }
+                      @if (failedTestCaseId === testCase.id && failedExecutionId) {
+                        <div class="row-actions"><button class="button button-primary button-small" (click)="openBugForm(testCase)">＋ Report bug from failed execution</button></div>
+                      }
+                      @if (showBugForm && failedTestCaseId === testCase.id) {
+                        <div class="panel full-panel">
+                          <h3>New bug report</h3>
+                          <label class="field-label">Title</label><input [(ngModel)]="bugData.title" maxlength="180" />
+                          <label class="field-label">Description</label><textarea [(ngModel)]="bugData.description" rows="3" placeholder="Steps to reproduce and observed behavior"></textarea>
+                          <label class="field-label">Severity</label><select [(ngModel)]="bugData.severity"><option value="LOW">Low</option><option value="MEDIUM">Medium</option><option value="HIGH">High</option><option value="CRITICAL">Critical</option></select>
+                          <div class="row-actions"><button class="button button-primary button-small" [disabled]="!bugData.title.trim() || !bugData.description.trim()" (click)="saveBugReport()">Create bug report</button><button class="button button-quiet button-small" (click)="showBugForm = false">Cancel</button></div>
+                        </div>
+                      }
                     </div>
                     @if (currentUser?.role === 'TESTER' || isAdmin) { <div class="row-actions"><button class="button button-secondary button-small" (click)="openTestCaseForm(testCase)">Edit</button><button class="button button-quiet button-small" (click)="archiveTestCase(testCase)">Archive</button></div> }
                   </article>
                 }
               </div>
             } @else { <div class="empty-state"><span class="empty-icon">✓</span><strong>No test cases yet</strong><p>Testers assigned to this project can create the first test case.</p></div> }
+          </section>
+        }
+
+        @if (activeView === 'Bug reports') {
+          <section class="page-heading"><div><div class="section-kicker">QUALITY ASSURANCE</div><h1>Bug reports</h1><p>Track defects from discovery through developer fixes and tester verification.</p></div></section>
+          <section class="panel full-panel">
+            <div class="panel-heading"><div><h2>Project bugs</h2><p>Choose a project to review its reported defects.</p></div>
+              <select aria-label="Select project for bug reports" [ngModel]="selectedBugProjectId" (ngModelChange)="loadBugReports($event)"><option value="">Select a project</option>@for (project of projects; track project.id) { <option [value]="project.id">{{ project.name }}</option> }</select>
+            </div>
+            @if (!selectedBugProjectId) { <div class="empty-state"><strong>No project selected</strong><p>Choose a project to view bug reports.</p></div> }
+            @else if (bugReports.length) {
+              <div class="task-list">
+                @for (bug of bugReports; track bug.id) {
+                  <article class="task-row">
+                    <span [class]="'task-priority priority-' + bug.severity.toLowerCase()"></span>
+                    <div class="task-details">
+                      <div class="task-title-line"><strong>{{ bug.title }}</strong><span [class]="statusClass(bug.severity)">{{ bug.severity }}</span><span [class]="statusClass(bug.status)">{{ bug.status.replaceAll('_', ' ') }}</span></div>
+                      <p>{{ bug.description }}</p>
+                      <div class="task-meta"><span>Test case: {{ bug.testCaseTitle }}</span><span>Reported by: {{ bug.reportedByName }}</span><span>Developer: {{ bug.assignedDeveloperName || 'Unassigned' }}</span></div>
+                      <div class="task-meta"><span>Created {{ timeAgo(bug.createdAt) }}</span><span>Updated {{ timeAgo(bug.updatedAt) }}</span></div>
+                      @if (currentUser?.role === 'DEVELOPER' && bug.assignedDeveloperId === currentUser?.id && !['FIXED', 'CLOSED', 'VERIFIED'].includes(bug.status)) {
+                        <div class="row-actions"><button class="button button-secondary button-small" (click)="changeBugStatus(bug, 'IN_PROGRESS')">Start work</button><button class="button button-primary button-small" (click)="changeBugStatus(bug, 'FIXED')">Mark fixed</button></div>
+                      }
+                      @if (currentUser?.role === 'TESTER' && bug.status === 'FIXED') {
+                        <div class="row-actions"><button class="button button-primary button-small" (click)="changeBugStatus(bug, 'VERIFIED')">Verify fix</button><button class="button button-secondary button-small" (click)="changeBugStatus(bug, 'REOPENED')">Reopen bug</button></div>
+                      }
+                      @if (currentUser?.role === 'TESTER' && ['OPEN', 'REOPENED', 'VERIFIED'].includes(bug.status)) {
+                        <div class="row-actions"><button class="button button-quiet button-small" (click)="changeBugStatus(bug, 'CLOSED')">Close bug</button></div>
+                      }
+                      @if (isAdmin) {
+                        <div class="row-actions"><button class="button button-secondary button-small" (click)="changeBugStatus(bug, 'IN_PROGRESS')">In progress</button><button class="button button-secondary button-small" (click)="changeBugStatus(bug, 'FIXED')">Fixed</button><button class="button button-secondary button-small" (click)="changeBugStatus(bug, 'VERIFIED')">Verified</button><button class="button button-quiet button-small" (click)="changeBugStatus(bug, 'CLOSED')">Closed</button></div>
+                      }
+                    </div>
+                  </article>
+                }
+              </div>
+            } @else { <div class="empty-state"><strong>No bug reports yet</strong><p>Failed test executions can be converted into bug reports.</p></div> }
           </section>
         }
 
