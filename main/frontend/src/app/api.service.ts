@@ -21,6 +21,8 @@ import type {
   TaskHistory,
   TestCase,
   TestCaseTaskOption,
+  TestExecution,
+  BugReport,
 } from './workspace.models';
 
 export interface User {
@@ -253,6 +255,26 @@ export class ApiService {
 
   archiveTestCase(testCaseId: string): Observable<void> {
     return this.http.delete<void>(`${this.baseUrl}/test-cases/${encodeURIComponent(testCaseId)}`);
+  }
+
+  testExecutions(testCaseId: string): Observable<TestExecution[]> {
+    return this.http.get<TestExecution[]>(`${this.baseUrl}/test-executions`, { params: new HttpParams().set('testCaseId', testCaseId) });
+  }
+
+  createTestExecution(request: { testCaseId: string; status: string; actualResult: string; notes: string }): Observable<TestExecution> {
+    return this.http.post<TestExecution>(`${this.baseUrl}/test-executions`, request);
+  }
+
+  bugReports(projectId: string): Observable<BugReport[]> {
+    return this.http.get<BugReport[]>(`${this.baseUrl}/bug-reports`, { params: new HttpParams().set('projectId', projectId) });
+  }
+
+  createBugReport(request: { testCaseId: string; executionId: string; title: string; description: string; severity: string }): Observable<BugReport> {
+    return this.http.post<BugReport>(`${this.baseUrl}/bug-reports`, request);
+  }
+
+  updateBugReportStatus(bugId: string, status: string): Observable<BugReport> {
+    return this.http.patch<BugReport>(`${this.baseUrl}/bug-reports/${encodeURIComponent(bugId)}/status`, { status });
   }
   tasks(): Observable<ProjectTask[]> {
     return this.http.get<ProjectTask[]>(`${this.baseUrl}/tasks`);
