@@ -8,4 +8,6 @@ import java.util.UUID;
 public interface TestExecutionRepository extends JpaRepository<TestExecution, UUID> {
     @EntityGraph(attributePaths = {"testCase", "executedBy"})
     List<TestExecution> findByTestCaseIdOrderByExecutedAtDesc(UUID testCaseId);
+
+    java.util.Optional<TestExecution> findTopByTestCaseIdOrderByExecutedAtDesc(UUID testCaseId);
 }
