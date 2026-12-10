@@ -39,11 +39,9 @@ public class BugReportService {
                 .orElseThrow(() -> new DomainException(HttpStatus.NOT_FOUND, "Project not found."));
         List<BugReport> records;
         if (actor.getRole() == com.neuroforge.nexus.user.Role.DEVELOPER) {
+            access.requireView(actor, project, actor);
             records = bugs.findByAssignedDeveloperIdOrderByCreatedAtDesc(actor.getId()).stream()
                     .filter(bug -> bug.getProject().getId().equals(projectId)).toList();
-            if (records.isEmpty()) {
-                throw new DomainException(HttpStatus.FORBIDDEN, "No bugs are assigned to you in this project.");
-            }
         } else {
             access.requireView(actor, project, null);
             records = bugs.findByProjectIdOrderByCreatedAtDesc(projectId);
