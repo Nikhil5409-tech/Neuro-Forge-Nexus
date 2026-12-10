@@ -95,7 +95,22 @@ public class BugReportService {
         } else {
             throw new DomainException(HttpStatus.FORBIDDEN, "You cannot update this bug.");
         }
+        if (status == BugReportStatus.VERIFIED) {
+            TestExecution latest = executions.findTopByTestCaseIdOrderByExecutedAtDesc(bug.getTestCase().getId())
+                    .orElseThrow(() -> new DomainException(HttpStatus.BAD_REQUEST, "Record a passing retest before verifying this bug."));
+            if (latest.getStatus() != TestExecutionStatus.PASS || !latest.getExecutedAt().isAfter(bug.getExecution().getExecutedAt())) {
+                throw new DomainException(HttpStatus.BAD_REQUEST, "A new passing test execution is required before verifying this bug.");
+            }
+        }
         bug.changeStatus(status);
+        if ((status == BugReportStatus.FIXED || status == BugReportStatus.REOPENED) && bug.getAssignedDeveloper() != null) {
+            notifications.save(new Notification(bug.getAssignedDeveloper(), actor, bug.getExecution().getTestCase().getTask(),
+                    status == BugReportStatus.FIXED ? "BUG_FIXED" : "BUG_REOPENED",
+                    status == BugReportStatus.FIXED ? "Bug fix ready for retesting" : "Bug reopened",
+                    status == BugReportStatus.FIXED
+                            ? actor.getFullName() + " marked bug “" + bug.getTitle() + "” as fixed. Please retest."
+                            : actor.getFullName() + " reopened bug “" + bug.getTitle() + "”. Please review."));
+        }
         if (status == BugReportStatus.FIXED && bug.getReportedBy() != null) {
             notifications.save(new Notification(bug.getReportedBy(), actor, bug.getExecution().getTestCase().getTask(),
                     "BUG_FIXED", "Bug fix ready for retesting", actor.getFullName() + " marked bug “" + bug.getTitle() + "” as fixed. Please retest."));
