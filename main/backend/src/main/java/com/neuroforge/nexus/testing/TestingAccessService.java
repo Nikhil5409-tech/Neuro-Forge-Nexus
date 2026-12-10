@@ -37,6 +37,11 @@ public class TestingAccessService {
         if (!allowed) throw new DomainException(HttpStatus.FORBIDDEN, "You cannot access this testing record.");
     }
 
+    public boolean isAssignedTester(User user, Project project) {
+        return user.getRole() == Role.TESTER
+                && testerAssignments.existsByProjectIdAndUserId(project.getId(), user.getId());
+    }
+
     public void requireTester(User user, Project project) {
         boolean allowed = user.getRole() == Role.ADMIN
                 || (user.getRole() == Role.TESTER
