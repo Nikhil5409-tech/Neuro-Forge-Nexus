@@ -141,6 +141,14 @@ export class ApiService {
     return this.http.get<User[]>(`${this.baseUrl}/developers`);
   }
 
+  testers(): Observable<User[]> {
+    return this.http.get<User[]>(`${this.baseUrl}/testers`);
+  }
+
+  devOpsEngineers(): Observable<User[]> {
+    return this.http.get<User[]>(`${this.baseUrl}/devops-engineers`);
+  }
+
   projects(): Observable<WorkspaceProject[]> {
     return this.http.get<WorkspaceProject[]>(`${this.baseUrl}/projects`);
   }
