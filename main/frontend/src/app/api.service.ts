@@ -88,7 +88,7 @@ export interface LoginResponse {
 export class ApiService {
   private readonly http = inject(HttpClient);
   private readonly session = inject(AuthSessionService);
-  private readonly baseUrl = '/api';
+  private readonly baseUrl = 'https://neuro-forge-nexus.onrender.com/api';
   private readonly pageSize = 100;
 
   hasToken(): boolean {
