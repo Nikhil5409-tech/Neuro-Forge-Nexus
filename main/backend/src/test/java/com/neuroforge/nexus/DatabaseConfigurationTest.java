@@ -22,7 +22,7 @@ class DatabaseConfigurationTest {
         PropertySource<?> properties = applicationProperties();
 
         assertThat(properties.getProperty("spring.datasource.url"))
-                .isEqualTo("jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/neuroforge");
+                .isEqualTo("jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:neuroforge}");
         assertThat(properties.getProperty("spring.datasource.username")).isEqualTo("${DB_USERNAME}");
         assertThat(properties.getProperty("spring.datasource.password")).isEqualTo("${DB_PASSWORD}");
         assertThat(properties.getProperty("spring.jpa.hibernate.ddl-auto")).isEqualTo("validate");
