@@ -1,21 +1,29 @@
-
-name: NeuroForge Nexus Backend Build
+name: NeuroForge Nexus CI
 
 on:
   push:
+    branches:
+      - master
+  pull_request:
     branches:
       - master
 
 permissions:
   contents: read
 
-jobs:
-  backend-build:
-    name: Build Spring Boot Backend
-    runs-on: [self-hosted, Windows, X64]
+concurrency:
+  group: neuroforge-ci-${{ github.ref }}
+  cancel-in-progress: true
 
+jobs:
+  backend:
+    name: Backend - Java 21 / Maven
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: main/backend
     steps:
-      - name: Checkout Repository
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Set up Java 21
@@ -26,61 +34,54 @@ jobs:
           cache: maven
           cache-dependency-path: main/backend/pom.xml
 
-      - name: Report Build and Run Maven Tests
-        shell: powershell -ExecutionPolicy Bypass -NoProfile -NonInteractive -Command ". '{0}'"
+      - name: Build and run backend tests
         env:
-          CICD_WEBHOOK_SECRET: ${{ secrets.CICD_WEBHOOK_SECRET }}
-        working-directory: main/backend
-        run: |
-          $ErrorActionPreference = "Stop"
+          DB_USERNAME: ci
+          DB_PASSWORD: ci-only-placeholder
+          JWT_SECRET: ci-only-secret-that-is-at-least-32-characters-long
+          NEUROFORGE_MIGRATIONS_DIR: ../database/migrations
+        run: mvn --batch-mode --no-transfer-progress clean verify
 
-          $apiUrl = "http://localhost:8080/api/cicd/builds"
-          $headers = @{
-            "X-CICD-SECRET" = $env:CICD_WEBHOOK_SECRET
-          }
+      - name: Upload backend test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-reports
+          path: main/backend/target/surefire-reports/
+          if-no-files-found: ignore
+          retention-days: 14
 
-          $startedAt = [DateTime]::UtcNow.ToString("o")
+  frontend:
+    name: Frontend - Angular / Node.js
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: main/frontend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-          $startBody = @{
-            workflowName = "NeuroForge Nexus Backend Build"
-            repository = $env:GITHUB_REPOSITORY
-            branch = $env:GITHUB_REF_NAME
-            commitSha = $env:GITHUB_SHA
-            runId = [long]$env:GITHUB_RUN_ID
-            runAttempt = [int]$env:GITHUB_RUN_ATTEMPT
-            triggerEvent = $env:GITHUB_EVENT_NAME
-            runUrl = "$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID"
-            startedAt = $startedAt
-          } | ConvertTo-Json -Depth 5
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: main/frontend/package-lock.json
 
-          Invoke-RestMethod -Uri "$apiUrl/start" -Method Post -Headers $headers -ContentType "application/json" -Body $startBody
+      - name: Install frontend dependencies
+        run: npm ci
 
-          $status = "SUCCESS"
-          $errorSummary = $null
+      - name: Build Angular application
+        run: npm run build
 
-          try {
-            mvn -B -ntp clean verify
+      - name: Run frontend unit tests
+        run: npm test -- --watch=false
 
-            if ($LASTEXITCODE -ne 0) {
-              throw "Maven build failed with exit code $LASTEXITCODE"
-            }
-          }
-          catch {
-            $status = "FAILURE"
-            $errorSummary = $_.Exception.Message
-          }
-
-          $completeBody = @{
-            repository = $env:GITHUB_REPOSITORY
-            runId = [long]$env:GITHUB_RUN_ID
-            runAttempt = [int]$env:GITHUB_RUN_ATTEMPT
-            status = $status
-            completedAt = [DateTime]::UtcNow.ToString("o")
-            errorSummary = $errorSummary
-          } | ConvertTo-Json -Depth 5
-
-          Invoke-RestMethod -Uri "$apiUrl/complete" -Method Post -Headers $headers -ContentType "application/json" -Body $completeBody
-
-          if ($status -eq "FAILURE") {
-            exit 1
-          }
+      - name: Upload frontend test coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-test-reports
+          path: main/frontend/coverage/
+          if-no-files-found: ignore
+          retention-days: 14
