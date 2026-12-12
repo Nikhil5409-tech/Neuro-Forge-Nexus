@@ -111,3 +111,133 @@
     align-items: flex-start;
   }
 }
+
+
+/* Workspace usability improvements */
+.mark-all-read-button {
+  white-space: nowrap;
+}
+
+.role-readonly {
+  display: inline-block;
+  min-width: 7rem;
+  color: #334155;
+  font-weight: 650;
+}
+
+.project-open-button {
+  margin-top: 0.35rem;
+}
+
+.project-card-title h3 {
+  font-size: 1.12rem;
+  line-height: 1.35;
+  font-weight: 750;
+}
+
+.project-expanded-view {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1.15rem;
+  padding: 1.25rem;
+  border: 1px solid #dbe4f0;
+  border-radius: 14px;
+  background: #f8fafc;
+}
+
+.project-expanded-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.project-expanded-heading h2 {
+  margin: 0.2rem 0;
+  color: #1e293b;
+  font-size: 1.35rem;
+}
+
+.project-expanded-heading p {
+  margin: 0;
+  color: #64748b;
+}
+
+.project-expanded-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 0.75rem;
+}
+
+.project-expanded-grid > div,
+.project-task-item {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.8rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.project-expanded-grid span,
+.project-task-item small,
+.project-task-item span {
+  color: #64748b;
+  font-size: 0.8rem;
+}
+
+.project-expanded-grid strong {
+  color: #1e293b;
+  font-size: 0.95rem;
+}
+
+.project-expanded-view h3 {
+  margin: 0;
+  color: #334155;
+  font-size: 1rem;
+}
+
+.project-task-list {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.project-task-item {
+  grid-template-columns: minmax(150px, 2fr) minmax(100px, 1fr) auto auto;
+  align-items: center;
+}
+
+.project-task-item strong {
+  color: #1e293b;
+  font-size: 1rem;
+  line-height: 1.4;
+}
+
+.project-view-note {
+  margin: 0;
+  color: #64748b;
+  font-size: 0.82rem;
+}
+
+.task-title-line strong,
+.task-board-card h3 {
+  font-size: 1.05rem;
+  line-height: 1.45;
+  font-weight: 750;
+}
+
+@media (max-width: 760px) {
+  .mark-all-read-button {
+    max-width: 9rem;
+    white-space: normal;
+  }
+
+  .project-expanded-heading {
+    flex-direction: column;
+  }
+
+  .project-task-item {
+    grid-template-columns: 1fr;
+    align-items: start;
+  }
+}
