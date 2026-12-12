@@ -17,8 +17,48 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  record-start:
+    name: Register CI run in NeuroForge
+    runs-on: ubuntu-latest
+    steps:
+      - name: Register build start
+        env:
+          WEBHOOK_URL: ${{ vars.CICD_WEBHOOK_URL }}
+          WEBHOOK_SECRET: ${{ secrets.CICD_WEBHOOK_SECRET }}
+          REPOSITORY: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
+          COMMIT_SHA: ${{ github.sha }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          TRIGGER_EVENT: ${{ github.event_name }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          WORKFLOW_NAME: ${{ github.workflow }}
+        run: |
+          if [ -z "$WEBHOOK_URL" ] || [ -z "$WEBHOOK_SECRET" ]; then
+            echo "::warning::Build history integration is not configured. Set repository variable CICD_WEBHOOK_URL and secret CICD_WEBHOOK_SECRET."
+            exit 0
+          fi
+
+          curl --fail-with-body --silent --show-error \
+            --retry 3 --retry-all-errors --retry-delay 2 \
+            -X POST "${WEBHOOK_URL%/}/start" \
+            -H "Content-Type: application/json" \
+            -H "X-CICD-SECRET: $WEBHOOK_SECRET" \
+            -d "$(jq -n \
+              --arg workflowName "$WORKFLOW_NAME" \
+              --arg repository "$REPOSITORY" \
+              --arg branch "$BRANCH" \
+              --arg commitSha "$COMMIT_SHA" \
+              --argjson runId "$RUN_ID" \
+              --argjson runAttempt "$RUN_ATTEMPT" \
+              --arg triggerEvent "$TRIGGER_EVENT" \
+              --arg runUrl "$RUN_URL" \
+              --arg startedAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+              '{workflowName:$workflowName,repository:$repository,branch:$branch,commitSha:$commitSha,runId:$runId,runAttempt:$runAttempt,triggerEvent:$triggerEvent,runUrl:$runUrl,startedAt:$startedAt}')"
+
   backend:
     name: Backend - Java 21 / Maven
+    needs: record-start
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -54,6 +94,7 @@ jobs:
 
   frontend:
     name: Frontend - Angular / Node.js
+    needs: record-start
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -86,3 +127,52 @@ jobs:
           path: main/frontend/coverage/
           if-no-files-found: ignore
           retention-days: 14
+
+  record-completion:
+    name: Save CI result in NeuroForge
+    if: always()
+    needs:
+      - record-start
+      - backend
+      - frontend
+    runs-on: ubuntu-latest
+    steps:
+      - name: Register final build status
+        env:
+          WEBHOOK_URL: ${{ vars.CICD_WEBHOOK_URL }}
+          WEBHOOK_SECRET: ${{ secrets.CICD_WEBHOOK_SECRET }}
+          BACKEND_RESULT: ${{ needs.backend.result }}
+          FRONTEND_RESULT: ${{ needs.frontend.result }}
+          REPOSITORY: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          if [ -z "$WEBHOOK_URL" ] || [ -z "$WEBHOOK_SECRET" ]; then
+            echo "Build history callback skipped: configure CICD_WEBHOOK_URL and CICD_WEBHOOK_SECRET."
+            exit 0
+          fi
+
+          if [ "$BACKEND_RESULT" = "success" ] && [ "$FRONTEND_RESULT" = "success" ]; then
+            BUILD_STATUS="SUCCESS"
+            ERROR_SUMMARY=""
+          elif [ "$BACKEND_RESULT" = "cancelled" ] || [ "$FRONTEND_RESULT" = "cancelled" ]; then
+            BUILD_STATUS="CANCELLED"
+            ERROR_SUMMARY="Backend: $BACKEND_RESULT; Frontend: $FRONTEND_RESULT"
+          else
+            BUILD_STATUS="FAILURE"
+            ERROR_SUMMARY="Backend: $BACKEND_RESULT; Frontend: $FRONTEND_RESULT"
+          fi
+
+          curl --fail-with-body --silent --show-error \
+            --retry 3 --retry-all-errors --retry-delay 2 \
+            -X POST "${WEBHOOK_URL%/}/complete" \
+            -H "Content-Type: application/json" \
+            -H "X-CICD-SECRET: $WEBHOOK_SECRET" \
+            -d "$(jq -n \
+              --arg repository "$REPOSITORY" \
+              --argjson runId "$RUN_ID" \
+              --argjson runAttempt "$RUN_ATTEMPT" \
+              --arg status "$BUILD_STATUS" \
+              --arg completedAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+              --arg errorSummary "$ERROR_SUMMARY" \
+              '{repository:$repository,runId:$runId,runAttempt:$runAttempt,status:$status,completedAt:$completedAt,errorSummary:$errorSummary}')"
