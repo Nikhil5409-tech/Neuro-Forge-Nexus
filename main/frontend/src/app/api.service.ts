@@ -23,6 +23,7 @@ import type {
   TestCaseTaskOption,
   TestExecution,
   BugReport,
+  BuildRecord,
 } from './workspace.models';
 
 export interface User {
