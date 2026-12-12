@@ -67,3 +67,22 @@ No PostgreSQL connection, application startup, migration, import, or data operat
 - Database and migrations: not run, by design.
 
 The integration is source-level only and should not be described as build-verified or database-verified until the relevant commands have been run in the correct workspace after database approval.
+
+
+### GitHub Actions → Build History synchronization
+
+The workflow now has two callback stages:
+
+1. `record-start` posts workflow metadata to `POST /api/cicd/builds/start` before the backend and frontend jobs run.
+2. `record-completion` posts the final `SUCCESS`, `FAILURE`, or `CANCELLED` result to `POST /api/cicd/builds/complete`, even when a build job fails or is cancelled.
+
+Both endpoints require the `X-CICD-SECRET` header. Configure the following before expecting records in the Build status page:
+
+- Deploy the Spring Boot backend to a publicly reachable HTTPS address. A backend running only at `localhost:8080` on a developer's computer cannot receive requests from GitHub-hosted runners.
+- Set the backend runtime environment variable `CICD_WEBHOOK_SECRET` to a strong random secret.
+- In GitHub repository **Settings → Secrets and variables → Actions**, add repository variable `CICD_WEBHOOK_URL` with the base API URL, for example `https://YOUR-BACKEND-HOST/api/cicd/builds`.
+- In the same settings page, add repository secret `CICD_WEBHOOK_SECRET` with exactly the same value as the backend environment variable. Never commit or paste the secret into source code or workflow YAML.
+
+If either GitHub setting is missing, the callback step emits a warning and skips synchronization; the CI build and tests still run. If configured but the backend is unreachable or rejects the request, the callback step fails so the integration problem is visible in Actions logs.
+
+After configuration, run the workflow and confirm that its run ID appears in the Admin/DevOps Build status page with the final status.
