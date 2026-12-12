@@ -265,6 +265,10 @@ export class ApiService {
     return this.http.post<TestExecution>(`${this.baseUrl}/test-executions`, request);
   }
 
+  builds(): Observable<BuildRecord[]> {
+    return this.http.get<BuildRecord[]>(`${this.baseUrl}/cicd/builds`);
+  }
+
   bugReports(projectId: string): Observable<BugReport[]> {
     return this.http.get<BugReport[]>(`${this.baseUrl}/bug-reports`, { params: new HttpParams().set('projectId', projectId) });
   }
