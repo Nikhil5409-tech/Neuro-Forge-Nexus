@@ -73,3 +73,16 @@ The workflow does not deploy the application. Deployment and runtime monitoring 
 - **Tester:** create and maintain test cases, record PASS/FAIL/BLOCKED executions, report bugs from failed executions, and verify fixes only after a later PASS execution for the same test case. **DevOps Engineer:** view recorded CI build history; GitHub Actions runs the automated Milestone 3 build and test pipeline.
 
 See [documentation/INTEGRATION.md](./documentation/INTEGRATION.md) for role boundaries, API groups, migration notes, limitations, and the actual validation status.
+
+
+### GitHub Actions build history synchronization
+
+The CI workflow can send each GitHub Actions run to the application's Build History API. To enable it:
+
+1. Deploy the Spring Boot backend to a public HTTPS URL. GitHub-hosted runners cannot reach a backend running only on your computer at `localhost:8080`.
+2. Set backend environment variable `CICD_WEBHOOK_SECRET` to a strong random value.
+3. Open repository **Settings → Secrets and variables → Actions**.
+4. Add repository variable `CICD_WEBHOOK_URL`, for example `https://YOUR-BACKEND-HOST/api/cicd/builds`.
+5. Add repository secret `CICD_WEBHOOK_SECRET` with the same value as the backend variable. Keep the secret out of Git and chat messages.
+
+The workflow posts a start record before running CI and posts the final `SUCCESS`, `FAILURE`, or `CANCELLED` status after the backend/frontend jobs finish. If the settings are absent, synchronization is skipped with a warning while CI still runs. Once configured, run CI and verify the run appears in the Admin/DevOps Build status page.
