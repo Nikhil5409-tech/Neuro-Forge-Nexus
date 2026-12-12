@@ -609,9 +609,15 @@ export class App implements OnInit {
     this.selectedProjectId = this.selectedProjectId === project.id ? '' : project.id;
     if (this.selectedProjectId) {
       this.loadProjectMembers(project.id);
-      this.loadProjectDevOpsAssignments(project.id);
-      this.loadProjectTesterAssignments(project.id);
+      if (this.isAdmin || this.isManager) {
+        this.loadProjectDevOpsAssignments(project.id);
+        this.loadProjectTesterAssignments(project.id);
+      }
     }
+  }
+
+  projectTasks(projectId: string): WorkspaceTask[] {
+    return this.workspaceTasks.filter((task) => task.projectId === projectId);
   }
 
   respondToTask(task: ProjectTask, status: 'ACCEPTED' | 'REJECTED'): void {
