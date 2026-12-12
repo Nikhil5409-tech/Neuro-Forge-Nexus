@@ -110,6 +110,8 @@ export class App implements OnInit {
   projectDevOpsEngineerId = '';
   projectTesterId = '';
   sprintTaskId = '';
+  selectedProjectId = '';
+  editingUserRoleId = '';
 
   authData = { fullName: '', email: '', password: '', role: 'DEVELOPER' as Exclude<Role, 'ADMIN'>, skills: '' };
   projectData = { name: '', description: '', startDate: '', deadline: '', managerId: '', repositoryUrl: '' };
@@ -585,11 +587,31 @@ export class App implements OnInit {
     return user.role !== 'ADMIN' && user.status === 'APPROVED';
   }
 
+  editUserRole(user: User): void {
+    if (user.role !== 'ADMIN' && user.status === 'APPROVED') this.editingUserRoleId = user.id;
+  }
+
+  cancelUserRoleEdit(): void {
+    this.editingUserRoleId = '';
+  }
+
   setUserRole(user: User, event: Event): void {
     if (!(event.target instanceof HTMLSelectElement)) return;
     const role = event.target.value as Role;
-    if (role === 'ADMIN' || !this.allRoles.includes(role) || role === user.role) return;
-    this.perform(this.api.updateUserRole(user.id, role), `${user.fullName}’s role updated.`);
+    if (role === 'ADMIN' || !this.allRoles.includes(role) || role === user.role) {
+      this.editingUserRoleId = '';
+      return;
+    }
+    this.perform(this.api.updateUserRole(user.id, role), `${user.fullName}’s role updated.`, () => this.editingUserRoleId = '');
+  }
+
+  openProjectDetails(project: WorkspaceProject): void {
+    this.selectedProjectId = this.selectedProjectId === project.id ? '' : project.id;
+    if (this.selectedProjectId) {
+      this.loadProjectMembers(project.id);
+      this.loadProjectDevOpsAssignments(project.id);
+      this.loadProjectTesterAssignments(project.id);
+    }
   }
 
   respondToTask(task: ProjectTask, status: 'ACCEPTED' | 'REJECTED'): void {
@@ -691,14 +713,14 @@ export class App implements OnInit {
 
   assignDevOpsEngineer(project: WorkspaceProject): void {
     const userId = this.projectDevOpsEngineerId.trim();
-    if (!userId || !this.isAdmin) return;
+    if (!userId || (!this.isAdmin && !this.isManager)) return;
     this.perform(this.api.assignProjectDevOpsEngineer(project.id, userId),
       'DevOps Engineer assigned to project.', () => this.loadProjectDevOpsAssignments(project.id));
     this.projectDevOpsEngineerId = '';
   }
 
   removeDevOpsEngineer(project: WorkspaceProject, userId: string): void {
-    if (!this.isAdmin || !userId.trim()) return;
+    if ((!this.isAdmin && !this.isManager) || !userId.trim()) return;
     this.perform(this.api.removeProjectDevOpsEngineer(project.id, userId),
       'DevOps project access removed.', () => this.loadProjectDevOpsAssignments(project.id));
   }
@@ -715,14 +737,14 @@ export class App implements OnInit {
 
   assignTester(project: WorkspaceProject): void {
     const userId = this.projectTesterId.trim();
-    if (!userId || !this.isAdmin) return;
+    if (!userId || (!this.isAdmin && !this.isManager)) return;
     this.perform(this.api.assignProjectTester(project.id, userId),
       'Tester assigned to project.', () => this.loadProjectTesterAssignments(project.id));
     this.projectTesterId = '';
   }
 
   removeTester(project: WorkspaceProject, userId: string): void {
-    if (!this.isAdmin || !userId.trim()) return;
+    if ((!this.isAdmin && !this.isManager) || !userId.trim()) return;
     this.perform(this.api.removeProjectTester(project.id, userId),
       'Tester project access removed.', () => this.loadProjectTesterAssignments(project.id));
   }
@@ -1056,8 +1078,15 @@ export class App implements OnInit {
     const userRequest = role === 'ADMIN'
       ? safe(this.api.users(), [] as User[], 'The administrator user list could not be loaded.')
       : of([] as User[]);
-    const developerRequest = ['ADMIN', 'PROJECT_MANAGER'].includes(role ?? '')
+    const canManageProjectTeam = ['ADMIN', 'PROJECT_MANAGER'].includes(role ?? '');
+    const developerRequest = canManageProjectTeam
       ? safe(this.api.developers(), [] as User[], 'The developer directory could not be loaded.')
+      : of([] as User[]);
+    const testerRequest = canManageProjectTeam
+      ? safe(this.api.testers(), [] as User[], 'The tester directory could not be loaded.')
+      : of([] as User[]);
+    const devOpsRequest = canManageProjectTeam
+      ? safe(this.api.devOpsEngineers(), [] as User[], 'The DevOps directory could not be loaded.')
       : of([] as User[]);
     forkJoin({
       projects: safe(this.api.projects(), [] as WorkspaceProject[], 'Projects could not be loaded.'),
@@ -1071,8 +1100,10 @@ export class App implements OnInit {
       notifications: safe(this.api.notifications(), [] as NotificationItem[], 'Notifications could not be loaded.'),
       users: userRequest,
       developers: developerRequest,
+      testers: testerRequest,
+      devopsEngineers: devOpsRequest,
     }).subscribe({
-      next: ({ projects, tasks, workspaceTasks, sprints, notifications, users, developers }) => {
+      next: ({ projects, tasks, workspaceTasks, sprints, notifications, users, developers, testers, devopsEngineers }) => {
         if (this.currentUser?.id !== ownerId) return;
         this.projects = projects;
         this.tasks = tasks;
@@ -1083,8 +1114,8 @@ export class App implements OnInit {
         this.pendingUsers = this.users.filter((user) => user.status === 'PENDING');
         this.developers = developers;
         this.managers = this.users.filter((user) => user.role === 'PROJECT_MANAGER' && user.status === 'APPROVED');
-        this.devopsEngineers = this.users.filter((user) => user.role === 'DEVOPS_ENGINEER' && user.status === 'APPROVED');
-        this.testers = this.users.filter((user) => user.role === 'TESTER' && user.status === 'APPROVED');
+        this.devopsEngineers = devopsEngineers;
+        this.testers = testers;
         if (!this.selectedSprintId || !this.sprints.some((sprint) => sprint.id === this.selectedSprintId)) {
           this.selectedSprintId = this.sprints[0]?.id ?? '';
         }
