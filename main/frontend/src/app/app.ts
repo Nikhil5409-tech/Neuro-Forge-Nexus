@@ -24,6 +24,7 @@ import {
   BugReport,
   BugReportSeverity,
   BugReportStatus,
+  BuildRecord,
 } from './workspace.models';
 import { allowedNextStatuses, canTransitionTask, groupTasksByStatus } from './task-board';
 
@@ -79,6 +80,8 @@ export class App implements OnInit {
   showBugForm = false;
   bugData = { title: '', description: '', severity: 'MEDIUM' as BugReportSeverity };
   bugReports: BugReport[] = [];
+  builds: BuildRecord[] = [];
+  buildLoadError = '';
   selectedBugProjectId = '';
   selectedTestCaseProjectId = '';
   showTestCaseForm = false;
@@ -126,6 +129,7 @@ export class App implements OnInit {
     { label: 'Kanban', icon: '▤', roles: ['ADMIN', 'PROJECT_MANAGER', 'DEVELOPER'] },
     { label: 'My tasks', icon: '↗', roles: ['DEVELOPER'] },
     { label: 'Sprints', icon: '◷', roles: ['ADMIN', 'PROJECT_MANAGER', 'DEVELOPER'] },
+    { label: 'Build status', icon: '⚙', roles: ['ADMIN', 'DEVOPS_ENGINEER'] },
     { label: 'Notifications', icon: '♧', roles: ['ADMIN', 'PROJECT_MANAGER', 'DEVELOPER', 'TESTER', 'DEVOPS_ENGINEER'] },
   ];
 
@@ -369,6 +373,7 @@ export class App implements OnInit {
       if (!this.selectedTestCaseProjectId || !this.projects.some((project) => project.id === this.selectedTestCaseProjectId)) this.selectedTestCaseProjectId = this.projects[0]?.id ?? '';
       if (this.selectedTestCaseProjectId) this.loadTestCases(this.selectedTestCaseProjectId);
     }
+    if (view === 'Build status') this.loadBuilds();
     if (view === 'Bug reports') {
       if (!this.selectedBugProjectId || !this.projects.some((project) => project.id === this.selectedBugProjectId)) this.selectedBugProjectId = this.projects[0]?.id ?? '';
       if (this.selectedBugProjectId) this.loadBugReports(this.selectedBugProjectId);
@@ -377,6 +382,24 @@ export class App implements OnInit {
 
   refreshWorkspace(): void {
     this.loadWorkspace();
+  }
+
+  refreshBuilds(): void {
+    this.loadBuilds();
+  }
+
+  private loadBuilds(): void {
+    this.buildLoadError = '';
+    this.api.builds().subscribe({
+      next: (builds) => {
+        this.builds = builds;
+        this.changeDetector.markForCheck();
+      },
+      error: (error: unknown) => {
+        this.buildLoadError = this.errorMessage(error, 'Build history could not be loaded.');
+        this.changeDetector.markForCheck();
+      },
+    });
   }
 
   logout(): void {
@@ -401,6 +424,8 @@ export class App implements OnInit {
     this.failedTestCaseId = '';
     this.failedExecutionId = '';
     this.bugReports = [];
+    this.builds = [];
+    this.buildLoadError = '';
     this.selectedBugProjectId = '';
     this.showBugForm = false;
     this.selectedTestCaseProjectId = '';
