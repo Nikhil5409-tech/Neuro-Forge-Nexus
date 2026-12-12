@@ -610,6 +610,7 @@ export class App implements OnInit {
     if (this.selectedProjectId) {
       this.loadProjectMembers(project.id);
       if (this.isAdmin || this.isManager) {
+        this.loadProjectTeamDirectories();
         this.loadProjectDevOpsAssignments(project.id);
         this.loadProjectTesterAssignments(project.id);
       }
@@ -618,6 +619,18 @@ export class App implements OnInit {
 
   projectTasks(projectId: string): WorkspaceTask[] {
     return this.workspaceTasks.filter((task) => task.projectId === projectId);
+  }
+
+  private loadProjectTeamDirectories(): void {
+    if (this.isAdmin) return;
+    this.api.testers().subscribe({
+      next: (items) => { this.testers = items; this.changeDetector.markForCheck(); },
+      error: (error: unknown) => this.setLoadError(error, 'The tester directory could not be loaded.'),
+    });
+    this.api.devOpsEngineers().subscribe({
+      next: (items) => { this.devopsEngineers = items; this.changeDetector.markForCheck(); },
+      error: (error: unknown) => this.setLoadError(error, 'The DevOps directory could not be loaded.'),
+    });
   }
 
   respondToTask(task: ProjectTask, status: 'ACCEPTED' | 'REJECTED'): void {
@@ -1088,12 +1101,6 @@ export class App implements OnInit {
     const developerRequest = canManageProjectTeam
       ? safe(this.api.developers(), [] as User[], 'The developer directory could not be loaded.')
       : of([] as User[]);
-    const testerRequest = canManageProjectTeam
-      ? safe(this.api.testers(), [] as User[], 'The tester directory could not be loaded.')
-      : of([] as User[]);
-    const devOpsRequest = canManageProjectTeam
-      ? safe(this.api.devOpsEngineers(), [] as User[], 'The DevOps directory could not be loaded.')
-      : of([] as User[]);
     forkJoin({
       projects: safe(this.api.projects(), [] as WorkspaceProject[], 'Projects could not be loaded.'),
       tasks: safe(this.api.tasks(), [] as ProjectTask[], 'Tasks could not be loaded.'),
@@ -1106,10 +1113,8 @@ export class App implements OnInit {
       notifications: safe(this.api.notifications(), [] as NotificationItem[], 'Notifications could not be loaded.'),
       users: userRequest,
       developers: developerRequest,
-      testers: testerRequest,
-      devopsEngineers: devOpsRequest,
     }).subscribe({
-      next: ({ projects, tasks, workspaceTasks, sprints, notifications, users, developers, testers, devopsEngineers }) => {
+      next: ({ projects, tasks, workspaceTasks, sprints, notifications, users, developers }) => {
         if (this.currentUser?.id !== ownerId) return;
         this.projects = projects;
         this.tasks = tasks;
@@ -1120,8 +1125,8 @@ export class App implements OnInit {
         this.pendingUsers = this.users.filter((user) => user.status === 'PENDING');
         this.developers = developers;
         this.managers = this.users.filter((user) => user.role === 'PROJECT_MANAGER' && user.status === 'APPROVED');
-        this.devopsEngineers = devopsEngineers;
-        this.testers = testers;
+        this.devopsEngineers = this.users.filter((user) => user.role === 'DEVOPS_ENGINEER' && user.status === 'APPROVED');
+        this.testers = this.users.filter((user) => user.role === 'TESTER' && user.status === 'APPROVED');
         if (!this.selectedSprintId || !this.sprints.some((sprint) => sprint.id === this.selectedSprintId)) {
           this.selectedSprintId = this.sprints[0]?.id ?? '';
         }
