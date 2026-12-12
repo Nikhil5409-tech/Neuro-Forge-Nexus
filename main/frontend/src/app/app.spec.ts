@@ -232,8 +232,8 @@ describe('App', () => {
     const sprintChoice = fixture.nativeElement.querySelector('.sprint-choice') as HTMLButtonElement | null;
     expect(sprintChoice).not.toBeNull();
     sprintChoice?.click();
-    http.expectOne('/api/sprints/sprint-1').flush(sprint);
-    http.expectOne('/api/sprints/sprint-1/progress').flush({
+    http.expectOne('https://neuro-forge-nexus.onrender.com/api/sprints/sprint-1').flush(sprint);
+    http.expectOne('https://neuro-forge-nexus.onrender.com/api/sprints/sprint-1/progress').flush({
       sprintId: sprint.id,
       totalTasks: 0,
       completedTasks: 0,
@@ -241,7 +241,7 @@ describe('App', () => {
       completionPercentage: 0,
     });
     http.expectOne(
-      (request) => request.url === '/api/sprints/sprint-1/tasks' && request.params.get('page') === '0'
+      (request) => request.url === 'https://neuro-forge-nexus.onrender.com/api/sprints/sprint-1/tasks' && request.params.get('page') === '0'
     ).flush({ content: [], number: 0, totalPages: 0, totalElements: 0 });
     await fixture.whenStable();
     fixture.detectChanges();
@@ -323,7 +323,7 @@ describe('App', () => {
     component.authData.password = 'secure-password';
     component.submitAuth();
 
-    http.expectOne('/api/auth/login').flush({
+    http.expectOne('https://neuro-forge-nexus.onrender.com/api/auth/login').flush({
       token: 'manager-token',
       user: {
         id: 'manager-id',
@@ -336,16 +336,16 @@ describe('App', () => {
       },
     });
 
-    http.expectOne('/api/projects').flush([project]);
-    http.expectOne('/api/tasks').flush([]);
+    http.expectOne('https://neuro-forge-nexus.onrender.com/api/projects').flush([project]);
+    http.expectOne('https://neuro-forge-nexus.onrender.com/api/tasks').flush([]);
     http.expectOne(
-      (request) => request.url === '/api/tasks' && request.params.get('page') === '0'
+      (request) => request.url === 'https://neuro-forge-nexus.onrender.com/api/tasks' && request.params.get('page') === '0'
     ).flush({ content: [task, unassignedTask], number: 0, totalPages: 1, totalElements: 2 });
     http.expectOne(
-      (request) => request.url === '/api/sprints' && request.params.get('page') === '0'
+      (request) => request.url === 'https://neuro-forge-nexus.onrender.com/api/sprints' && request.params.get('page') === '0'
     ).flush({ content: [sprint], number: 0, totalPages: 1, totalElements: 1 });
-    http.expectOne('/api/notifications').flush([]);
-    http.expectOne('/api/developers').flush([{
+    http.expectOne('https://neuro-forge-nexus.onrender.com/api/notifications').flush([]);
+    http.expectOne('https://neuro-forge-nexus.onrender.com/api/developers').flush([{
       id: task.assigneeId,
       fullName: task.assigneeName,
       email: 'developer@example.test',
@@ -355,8 +355,8 @@ describe('App', () => {
       createdAt: task.createdAt,
     }]);
 
-    http.expectOne('/api/sprints/sprint-1').flush(sprint);
-    http.expectOne('/api/sprints/sprint-1/progress').flush({
+    http.expectOne('https://neuro-forge-nexus.onrender.com/api/sprints/sprint-1').flush(sprint);
+    http.expectOne('https://neuro-forge-nexus.onrender.com/api/sprints/sprint-1/progress').flush({
       sprintId: sprint.id,
       totalTasks: 1,
       completedTasks: 0,
@@ -364,7 +364,7 @@ describe('App', () => {
       completionPercentage: 0,
     });
     http.expectOne(
-      (request) => request.url === '/api/sprints/sprint-1/tasks' && request.params.get('page') === '0'
+      (request) => request.url === 'https://neuro-forge-nexus.onrender.com/api/sprints/sprint-1/tasks' && request.params.get('page') === '0'
     ).flush({ content: [task], number: 0, totalPages: 1, totalElements: 1 });
 
     await fixture.whenStable();
@@ -405,7 +405,7 @@ describe('App', () => {
     component.authData.password = 'secure-password';
     component.submitAuth();
 
-    http.expectOne('/api/auth/login').flush({
+    http.expectOne('https://neuro-forge-nexus.onrender.com/api/auth/login').flush({
       token: 'test-token',
       user: {
         id: 'admin-id',
@@ -418,11 +418,11 @@ describe('App', () => {
       },
     });
 
-    http.expectOne('/api/projects').flush([]);
-    http.expectOne('/api/tasks').flush([]);
+    http.expectOne('https://neuro-forge-nexus.onrender.com/api/projects').flush([]);
+    http.expectOne('https://neuro-forge-nexus.onrender.com/api/tasks').flush([]);
 
     http.expectOne(
-      (request) => request.url === '/api/tasks' && request.params.get('page') === '0'
+      (request) => request.url === 'https://neuro-forge-nexus.onrender.com/api/tasks' && request.params.get('page') === '0'
     ).flush({
       content: [],
       number: 0,
@@ -431,7 +431,7 @@ describe('App', () => {
     });
 
     http.expectOne(
-      (request) => request.url === '/api/sprints' && request.params.get('page') === '0'
+      (request) => request.url === 'https://neuro-forge-nexus.onrender.com/api/sprints' && request.params.get('page') === '0'
     ).flush({
       content: [],
       number: 0,
@@ -439,9 +439,9 @@ describe('App', () => {
       totalElements: 0,
     });
 
-    http.expectOne('/api/notifications').flush([]);
-    http.expectOne('/api/admin/users').flush([]);
-    http.expectOne('/api/developers').flush([]);
+    http.expectOne('https://neuro-forge-nexus.onrender.com/api/notifications').flush([]);
+    http.expectOne('https://neuro-forge-nexus.onrender.com/api/admin/users').flush([]);
+    http.expectOne('https://neuro-forge-nexus.onrender.com/api/developers').flush([]);
 
     await fixture.whenStable();
     fixture.detectChanges();
@@ -464,7 +464,7 @@ describe('App', () => {
     component.authData.password = 'secure-password';
     component.submitAuth();
 
-    http.expectOne('/api/auth/login').flush({
+    http.expectOne('https://neuro-forge-nexus.onrender.com/api/auth/login').flush({
       token: 'developer-token',
       user: {
         id: 'developer-id',
@@ -477,9 +477,9 @@ describe('App', () => {
       },
     });
 
-    http.expectOne('/api/projects').flush([]);
+    http.expectOne('https://neuro-forge-nexus.onrender.com/api/projects').flush([]);
 
-    http.expectOne('/api/tasks').flush([{
+    http.expectOne('https://neuro-forge-nexus.onrender.com/api/tasks').flush([{
       id: 'task-1',
       title: 'Build the board',
       description: 'Render real task data',
@@ -492,7 +492,7 @@ describe('App', () => {
     }]);
 
     http.expectOne(
-      (request) => request.url === '/api/tasks' && request.params.get('page') === '0'
+      (request) => request.url === 'https://neuro-forge-nexus.onrender.com/api/tasks' && request.params.get('page') === '0'
     ).flush({
       content: [{
         id: 'task-1',
@@ -521,7 +521,7 @@ describe('App', () => {
     });
 
     http.expectOne(
-      (request) => request.url === '/api/sprints' && request.params.get('page') === '0'
+      (request) => request.url === 'https://neuro-forge-nexus.onrender.com/api/sprints' && request.params.get('page') === '0'
     ).flush({
       content: [],
       number: 0,
@@ -529,7 +529,7 @@ describe('App', () => {
       totalElements: 0,
     });
 
-    http.expectOne('/api/notifications').flush([]);
+    http.expectOne('https://neuro-forge-nexus.onrender.com/api/notifications').flush([]);
 
     component.navigate('Kanban');
     fixture.detectChanges();
