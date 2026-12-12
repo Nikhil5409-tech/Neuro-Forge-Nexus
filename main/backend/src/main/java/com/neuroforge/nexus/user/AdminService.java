@@ -82,6 +82,16 @@ public class AdminService {
         return users.findByRoleAndStatusOrderByFullNameAsc(Role.DEVELOPER, AccountStatus.APPROVED);
     }
 
+    @Transactional(readOnly = true)
+    public List<User> approvedTesters() {
+        return users.findByRoleAndStatusOrderByFullNameAsc(Role.TESTER, AccountStatus.APPROVED);
+    }
+
+    @Transactional(readOnly = true)
+    public List<User> approvedDevOpsEngineers() {
+        return users.findByRoleAndStatusOrderByFullNameAsc(Role.DEVOPS_ENGINEER, AccountStatus.APPROVED);
+    }
+
     @Transactional
     public UserResponse updateRole(UUID userId, Role role) {
         User actor = currentUser.require();
