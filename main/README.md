@@ -46,6 +46,17 @@ mvn package
 
 Starting the API is deliberately omitted here because its configured startup automatically invokes Flyway.
 
+## Milestone 3: automated build and testing
+
+GitHub Actions runs the unified CI workflow on every push to `master` and every pull request targeting `master`. It uses GitHub-hosted Ubuntu runners (no self-hosted Windows runner or local API process is required).
+
+- Backend job: Java 21, Maven `clean verify`, and Surefire test-report artifact.
+- Frontend job: Node.js 22, `npm ci`, Angular production build, unit tests, and optional coverage artifact.
+- A failed build or test marks its job and workflow as failed in GitHub Actions. Open the repository's **Actions** tab to inspect the failing step and logs.
+- The NeuroForge Nexus **Build status** view is restricted to Admin and DevOps Engineer roles and displays build records received by the backend CI/CD API. GitHub Actions run history remains the authoritative result for this hosted workflow unless an externally reachable backend webhook is configured.
+
+The workflow does not deploy the application. Deployment and runtime monitoring belong to Milestone 4.
+
 ## Integrated functionality
 
 - Milestone 1 account registration, approval, JWT authentication, role-aware project/task access, and notifications remain the foundation.
@@ -59,6 +70,6 @@ Starting the API is deliberately omitted here because its configured startup aut
 - **Admin:** create projects, assign Project Managers, review users, and monitor all projects, tasks, assignees, Kanban boards, and sprint progress. Task and sprint views are read-only; task creation/assignment and sprint changes are rejected by backend authorization as well as hidden in the UI.
 - **Project Manager:** manage tasks and sprints only in projects assigned to them after accepting the assignment. They can select approved developers manually; the directory and assignment controls display each developer's registered skills.
 - **Developer:** view assigned tasks, respond to assignments, and make only the task-status transitions allowed by the existing workflow.
-- **Tester and DevOps Engineer:** their roles remain available, but role-specific testing and delivery workflows are future work and are not represented as implemented.
+- **Tester:** create and maintain test cases, record PASS/FAIL/BLOCKED executions, report bugs from failed executions, and verify fixes only after a later PASS execution for the same test case. **DevOps Engineer:** view recorded CI build history; GitHub Actions runs the automated Milestone 3 build and test pipeline.
 
 See [documentation/INTEGRATION.md](./documentation/INTEGRATION.md) for role boundaries, API groups, migration notes, limitations, and the actual validation status.

@@ -23,6 +23,7 @@ import type {
   TestCaseTaskOption,
   TestExecution,
   BugReport,
+  BuildRecord,
 } from './workspace.models';
 
 export interface User {
@@ -263,6 +264,10 @@ export class ApiService {
 
   createTestExecution(request: { testCaseId: string; status: string; actualResult: string; notes: string }): Observable<TestExecution> {
     return this.http.post<TestExecution>(`${this.baseUrl}/test-executions`, request);
+  }
+
+  builds(): Observable<BuildRecord[]> {
+    return this.http.get<BuildRecord[]>(`${this.baseUrl}/cicd/builds`);
   }
 
   bugReports(projectId: string): Observable<BugReport[]> {

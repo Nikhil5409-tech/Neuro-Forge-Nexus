@@ -26,9 +26,21 @@ The two task list contracts are intentional: requests without `page` preserve th
 - **Admin:** account approvals and management, project creation and manager assignment, and read-only monitoring of tasks, assignees, Kanban boards, and sprint progress. Task and sprint mutations are rejected by backend service checks.
 - **Project Manager:** manage tasks and sprints only in projects assigned to them and only after accepting the project assignment. Developer skills are shown for manual selection; automated skill matching is not implemented.
 - **Developer:** access to assigned tasks, respond to task assignments, and perform permitted workflow transitions on assigned work.
-- **Tester and DevOps Engineer:** existing account and role support is retained. No unimplemented testing or DevOps workflows have been represented as functional.
+- **Tester:** test cases, execution history, bug reporting, and fix verification are implemented in the testing workspace. **DevOps Engineer:** can view build records in the Build status view; GitHub Actions provides automated build/test execution and run logs.
 
 The backend's controller/service authorization and account-status checks are authoritative; Angular control visibility is not the security boundary. Tester handoff remains future work because no such workflow is currently defined by the task status model.
+
+## Milestone 3: automated build and testing
+
+The repository workflow at `.github/workflows/backend-build.yml` is the GitHub Actions CI entry point. It runs on pushes to `master` and pull requests targeting `master`, using GitHub-hosted Ubuntu runners:
+
+- Backend: Temurin Java 21 and Maven `clean verify`; Surefire reports are uploaded as a workflow artifact.
+- Frontend: Node.js 22, `npm ci`, Angular production build, and `npm test -- --watch=false`; coverage output is uploaded when generated.
+- Workflow/job status and failure logs are available in the repository Actions tab. A failed build or test fails the corresponding job and the overall workflow.
+- The backend exposes `GET /api/cicd/builds` and `GET /api/cicd/builds/status/{status}` for Admin and DevOps Engineer users. Its `POST /start` and `POST /complete` ingestion endpoints require the `X-CICD-SECRET` header.
+- The frontend Build status page reads persisted build records. The current GitHub-hosted workflow does not post to the local `localhost:8080` API; persisting hosted run results in the application requires a publicly reachable backend URL and a matching CI/CD secret. Until that is configured, GitHub Actions is the source of truth for each run.
+
+This CI workflow builds and tests code; it does not deploy it. Deployment and runtime monitoring are Milestone 4.
 
 ## Database and migrations
 
@@ -42,7 +54,7 @@ No PostgreSQL connection, application startup, migration, import, or data operat
 
 - Existing records in the standalone Milestone 2 schema are not migrated or merged by this source integration.
 - The database's effective schema/search path is not pinned in backend configuration. This must be resolved and reviewed before startup against a shared database because Flyway is enabled at startup.
-- Tester- and DevOps-specific milestone workflows remain future work.
+- GitHub Actions run history is not yet synchronized automatically into the application database; hosted webhook synchronization requires an externally reachable backend and configured secret.
 - API contract and permission behavior have not been verified against a running backend or PostgreSQL.
 - The frontend and backend builds/tests could not be run with the available VS Code test/task facilities. VS Code reported no test items discovered for `app.spec.ts`; this is not a test pass or evidence that tests do not exist.
 
