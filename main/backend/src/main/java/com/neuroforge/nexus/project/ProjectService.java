@@ -328,19 +328,19 @@ public class ProjectService {
     @Transactional(readOnly = true)
     public List<ProjectDevOpsAssignmentResponse> devopsAssignees(UUID projectId) {
         User actor = currentUser.require();
-        requireAdmin(actor);
-        projects.findByIdAndArchivedAtIsNull(projectId)
+        Project project = projects.findByIdAndArchivedAtIsNull(projectId)
                 .orElseThrow(() -> new DomainException(HttpStatus.NOT_FOUND, "Project not found."));
+        requireProjectManagerOrAdmin(actor, project);
         return devopsAssignments.findByProjectIdOrderByAssignedAtAsc(projectId).stream()
                 .map(ProjectDevOpsAssignmentResponse::from).toList();
     }
 
     @Transactional
     public ProjectDevOpsAssignmentResponse assignDevOpsEngineer(UUID projectId, UUID userId) {
-        User admin = currentUser.require();
-        requireAdmin(admin);
+        User actor = currentUser.require();
         Project project = projects.findByIdAndArchivedAtIsNull(projectId)
                 .orElseThrow(() -> new DomainException(HttpStatus.NOT_FOUND, "Project not found."));
+        requireProjectManagerOrAdmin(actor, project);
         if (project.getWorkspaceStatus() == WorkspaceProjectStatus.COMPLETED) {
             throw new DomainException(HttpStatus.CONFLICT, "A DevOps Engineer cannot be assigned to a completed project.");
         }
@@ -353,42 +353,42 @@ public class ProjectService {
             throw new DomainException(HttpStatus.CONFLICT, "This DevOps Engineer is already assigned to the project.");
         }
         ProjectDevOpsAssignment assignment = devopsAssignments.save(
-                new ProjectDevOpsAssignment(project, engineer, admin));
-        notifications.save(new Notification(engineer, admin, "PROJECT_DEVOPS_ASSIGNED", "DevOps project assigned",
-                admin.getFullName() + " assigned you to “" + project.getName() + "”. Open the project to access its GitHub repository."));
+                new ProjectDevOpsAssignment(project, engineer, actor));
+        notifications.save(new Notification(engineer, actor, "PROJECT_DEVOPS_ASSIGNED", "DevOps project assigned",
+                actor.getFullName() + " assigned you to “" + project.getName() + "”. Open the project to access its GitHub repository."));
         return ProjectDevOpsAssignmentResponse.from(assignment);
     }
 
     @Transactional
     public void removeDevOpsEngineer(UUID projectId, UUID userId) {
-        User admin = currentUser.require();
-        requireAdmin(admin);
+        User actor = currentUser.require();
         Project project = projects.findByIdAndArchivedAtIsNull(projectId)
                 .orElseThrow(() -> new DomainException(HttpStatus.NOT_FOUND, "Project not found."));
+        requireProjectManagerOrAdmin(actor, project);
         ProjectDevOpsAssignment assignment = devopsAssignments.findByProjectIdAndUserId(projectId, userId)
                 .orElseThrow(() -> new DomainException(HttpStatus.NOT_FOUND, "DevOps assignment not found."));
         devopsAssignments.delete(assignment);
-        notifications.save(new Notification(assignment.getUser(), admin, "PROJECT_DEVOPS_REMOVED",
+        notifications.save(new Notification(assignment.getUser(), actor, "PROJECT_DEVOPS_REMOVED",
                 "DevOps project access removed",
-                admin.getFullName() + " removed your DevOps access to “" + project.getName() + "”."));
+                actor.getFullName() + " removed your DevOps access to “" + project.getName() + "”."));
     }
 
     @Transactional(readOnly = true)
     public List<ProjectTesterAssignmentResponse> testerAssignees(UUID projectId) {
         User actor = currentUser.require();
-        requireAdmin(actor);
-        projects.findByIdAndArchivedAtIsNull(projectId)
+        Project project = projects.findByIdAndArchivedAtIsNull(projectId)
                 .orElseThrow(() -> new DomainException(HttpStatus.NOT_FOUND, "Project not found."));
+        requireProjectManagerOrAdmin(actor, project);
         return testerAssignments.findByProjectIdOrderByAssignedAtAsc(projectId).stream()
                 .map(ProjectTesterAssignmentResponse::from).toList();
     }
 
     @Transactional
     public ProjectTesterAssignmentResponse assignTester(UUID projectId, UUID userId) {
-        User admin = currentUser.require();
-        requireAdmin(admin);
+        User actor = currentUser.require();
         Project project = projects.findByIdAndArchivedAtIsNull(projectId)
                 .orElseThrow(() -> new DomainException(HttpStatus.NOT_FOUND, "Project not found."));
+        requireProjectManagerOrAdmin(actor, project);
         if (project.getWorkspaceStatus() == WorkspaceProjectStatus.COMPLETED) {
             throw new DomainException(HttpStatus.CONFLICT, "A Tester cannot be assigned to a completed project.");
         }
@@ -401,24 +401,24 @@ public class ProjectService {
             throw new DomainException(HttpStatus.CONFLICT, "This Tester is already assigned to the project.");
         }
         ProjectTesterAssignment assignment = testerAssignments.save(
-                new ProjectTesterAssignment(project, tester, admin));
-        notifications.save(new Notification(tester, admin, "PROJECT_TESTER_ASSIGNED", "Testing project assigned",
-                admin.getFullName() + " assigned you to “" + project.getName() + "”. Open the project to access its GitHub repository."));
+                new ProjectTesterAssignment(project, tester, actor));
+        notifications.save(new Notification(tester, actor, "PROJECT_TESTER_ASSIGNED", "Testing project assigned",
+                actor.getFullName() + " assigned you to “" + project.getName() + "”. Open the project to access its GitHub repository."));
         return ProjectTesterAssignmentResponse.from(assignment);
     }
 
     @Transactional
     public void removeTester(UUID projectId, UUID userId) {
-        User admin = currentUser.require();
-        requireAdmin(admin);
+        User actor = currentUser.require();
         Project project = projects.findByIdAndArchivedAtIsNull(projectId)
                 .orElseThrow(() -> new DomainException(HttpStatus.NOT_FOUND, "Project not found."));
+        requireProjectManagerOrAdmin(actor, project);
         ProjectTesterAssignment assignment = testerAssignments.findByProjectIdAndUserId(projectId, userId)
                 .orElseThrow(() -> new DomainException(HttpStatus.NOT_FOUND, "Tester assignment not found."));
         testerAssignments.delete(assignment);
-        notifications.save(new Notification(assignment.getUser(), admin, "PROJECT_TESTER_REMOVED",
+        notifications.save(new Notification(assignment.getUser(), actor, "PROJECT_TESTER_REMOVED",
                 "Testing project access removed",
-                admin.getFullName() + " removed your Tester access to “" + project.getName() + "”."));
+                actor.getFullName() + " removed your Tester access to “" + project.getName() + "”."));
     }
 
     @Transactional(readOnly = true)
