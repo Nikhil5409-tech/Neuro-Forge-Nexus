@@ -42,4 +42,14 @@ public class AdminController {
     public List<UserResponse> developers() {
         return admin.approvedDevelopers().stream().map(UserResponse::from).toList();
     }
+
+    @GetMapping("/testers")
+    public List<UserResponse> testers() {
+        return admin.approvedTesters().stream().map(UserResponse::from).toList();
+    }
+
+    @GetMapping("/devops-engineers")
+    public List<UserResponse> devOpsEngineers() {
+        return admin.approvedDevOpsEngineers().stream().map(UserResponse::from).toList();
+    }
 }
