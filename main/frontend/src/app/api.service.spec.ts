@@ -22,7 +22,7 @@ describe('ApiService workspace endpoints', () => {
     api.workspaceTasks().subscribe((tasks) => taskIds = tasks.map((task) => task.id));
 
     http.expectOne((request) =>
-      request.url === '/api/tasks'
+      request.url === 'https://neuro-forge-nexus.onrender.com/api/tasks'
       && request.params.get('page') === '0'
       && request.params.get('size') === '100',
     ).flush({
@@ -32,7 +32,7 @@ describe('ApiService workspace endpoints', () => {
       totalElements: 2,
     });
     http.expectOne((request) =>
-      request.url === '/api/tasks'
+      request.url === 'https://neuro-forge-nexus.onrender.com/api/tasks'
       && request.params.get('page') === '1'
       && request.params.get('size') === '100',
     ).flush({
@@ -48,7 +48,7 @@ describe('ApiService workspace endpoints', () => {
   it('sends workflow transitions to the workspace status route', () => {
     api.changeTaskStatus('task-1', 'DONE').subscribe();
 
-    const request = http.expectOne('/api/tasks/task-1/status');
+    const request = http.expectOne('https://neuro-forge-nexus.onrender.com/api/tasks/task-1/status');
     expect(request.request.method).toBe('PATCH');
     expect(request.request.body).toEqual({ status: 'DONE' });
     request.flush({});
@@ -56,13 +56,13 @@ describe('ApiService workspace endpoints', () => {
 
   it('uses the project lifecycle and admin role request contracts', () => {
     api.updateProjectStatus('project-1', 'ACTIVE').subscribe();
-    const projectRequest = http.expectOne('/api/projects/project-1/status');
+    const projectRequest = http.expectOne('https://neuro-forge-nexus.onrender.com/api/projects/project-1/status');
     expect(projectRequest.request.method).toBe('PATCH');
     expect(projectRequest.request.body).toEqual({ status: 'ACTIVE' });
     projectRequest.flush({});
 
     api.updateUserRole('user-1', 'DEVELOPER').subscribe();
-    const roleRequest = http.expectOne('/api/admin/users/user-1/role');
+    const roleRequest = http.expectOne('https://neuro-forge-nexus.onrender.com/api/admin/users/user-1/role');
     expect(roleRequest.request.method).toBe('PATCH');
     expect(roleRequest.request.body).toEqual({ role: 'DEVELOPER' });
     roleRequest.flush({});
@@ -70,15 +70,15 @@ describe('ApiService workspace endpoints', () => {
 
   it('supports real project membership, assignment history, and task history routes', () => {
     api.addProjectMember('project-1', 'developer-1').subscribe();
-    const addRequest = http.expectOne('/api/projects/project-1/members');
+    const addRequest = http.expectOne('https://neuro-forge-nexus.onrender.com/api/projects/project-1/members');
     expect(addRequest.request.method).toBe('POST');
     expect(addRequest.request.body).toEqual({ userId: 'developer-1' });
     addRequest.flush({});
 
     api.projectAssignmentHistory('project-1').subscribe();
-    http.expectOne('/api/projects/project-1/assignment-history').flush([]);
+    http.expectOne('https://neuro-forge-nexus.onrender.com/api/projects/project-1/assignment-history').flush([]);
 
     api.taskHistory('task-1').subscribe();
-    http.expectOne('/api/tasks/task-1/history').flush([]);
+    http.expectOne('https://neuro-forge-nexus.onrender.com/api/tasks/task-1/history').flush([]);
   });
 });
