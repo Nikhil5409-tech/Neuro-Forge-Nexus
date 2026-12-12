@@ -167,6 +167,37 @@
           }
         }
 
+        @if (activeView === 'Build status' && (currentUser?.role === 'ADMIN' || currentUser?.role === 'DEVOPS_ENGINEER')) {
+          <section class="page-heading">
+            <div><div class="section-kicker">CONTINUOUS INTEGRATION</div><h1>Build status</h1><p>Review automated backend and frontend build results.</p></div>
+            <button class="button button-secondary" (click)="refreshBuilds()">Refresh builds</button>
+          </section>
+          <section class="panel full-panel">
+            <div class="panel-heading"><div><h2>Recent build runs</h2><p>{{ builds.length }} recorded runs</p></div></div>
+            @if (buildLoadError) { <div class="inline-empty">{{ buildLoadError }}</div> }
+            @if (builds.length) {
+              <div class="project-card-list">
+                @for (build of builds; track build.id) {
+                  <article class="project-card">
+                    <div class="project-card-top">
+                      <div>
+                        <div class="project-card-title"><h3>{{ build.workflowName }}</h3><span class="status-pill" [class.status-approved]="build.status === 'SUCCESS'" [class.status-rejected]="build.status === 'FAILURE'" [class.status-pending]="build.status === 'RUNNING'">{{ build.status }}</span></div>
+                        <p>{{ build.repository }} · {{ build.branch }} · {{ build.triggerEvent }}</p>
+                        <small>Commit {{ build.commitSha.slice(0, 7) }} · Run #{{ build.runId }} (attempt {{ build.runAttempt }})</small>
+                      </div>
+                      <div class="project-meta"><span>Started</span><strong>{{ dateLabel(build.startedAt) }}</strong><span>Finished</span><strong>{{ build.completedAt ? dateLabel(build.completedAt) : 'In progress' }}</strong></div>
+                    </div>
+                    @if (build.errorSummary) { <p class="inline-empty">Build error: {{ build.errorSummary }}</p> }
+                    @if (build.runUrl) { <a class="repository-link" [href]="build.runUrl" target="_blank" rel="noopener noreferrer">↗ Open GitHub Actions run</a> }
+                  </article>
+                }
+              </div>
+            } @else if (!buildLoadError) {
+              <div class="inline-empty">No build records have been received yet. GitHub Actions runs are available in the repository's Actions tab. To show runs here, the deployed backend must be reachable by the workflow and configured with the CI/CD webhook secret.</div>
+            }
+          </section>
+        }
+
         @if (activeView === 'Projects') {
           <section class="page-heading"><div><div class="section-kicker">DELIVERY AT A GLANCE</div><h1>Projects</h1><p>Keep every initiative moving in the right direction.</p></div>@if (canCreateProject) { <button class="button button-primary" (click)="openProjectForm()">＋ <span>New project</span></button> }</section>
           <section class="panel full-panel"><div class="panel-heading"><div><h2>All projects</h2><p>{{ projects.length }} projects in your workspace</p></div><input class="search-input" type="search" placeholder="⌕  Search projects" [(ngModel)]="projectQuery" /></div>
