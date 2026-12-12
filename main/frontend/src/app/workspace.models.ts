@@ -163,6 +163,25 @@ export interface TestExecution {
 }
 export type BugReportSeverity = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
 export type BugReportStatus = 'OPEN' | 'IN_PROGRESS' | 'FIXED' | 'VERIFIED' | 'REOPENED' | 'CLOSED';
+export type BuildStatus = 'RUNNING' | 'SUCCESS' | 'FAILURE' | 'CANCELLED';
+export interface BuildRecord {
+  id: string;
+  workflowName: string;
+  repository: string;
+  branch: string;
+  commitSha: string;
+  runId: number;
+  runAttempt: number;
+  triggerEvent: string;
+  status: BuildStatus;
+  runUrl: string | null;
+  startedAt: string;
+  completedAt: string | null;
+  errorSummary: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface BugReport {
   id: string; projectId: string; projectName: string; testCaseId: string; testCaseTitle: string;
   executionId: string; reportedById: string; reportedByName: string; assignedDeveloperId: string | null;
