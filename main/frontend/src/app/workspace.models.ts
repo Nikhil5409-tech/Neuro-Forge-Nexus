@@ -11,6 +11,8 @@ export interface WorkspaceProject extends Project {
   expectedEndDate?: string;
   assignmentStatus?: ProjectAssignmentStatus | null;
   workspaceStatus?: ProjectWorkspaceStatus;
+  ciProvisioningStatus?: 'NOT_CONFIGURED' | 'PENDING' | 'CONFIGURED' | 'FAILED';
+  ciProvisioningError?: string | null;
 }
 
 export interface WorkspaceTask {
