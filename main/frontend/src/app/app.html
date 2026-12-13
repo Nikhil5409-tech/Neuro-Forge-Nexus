@@ -165,31 +165,51 @@
 
         @if (activeView === 'Build status' && (currentUser?.role === 'ADMIN' || currentUser?.role === 'DEVOPS_ENGINEER')) {
           <section class="page-heading">
-            <div><div class="section-kicker">CONTINUOUS INTEGRATION</div><h1>Build status</h1><p>Review automated backend and frontend build results.</p></div>
+            <div><div class="section-kicker">CONTINUOUS INTEGRATION</div><h1>Project pipelines</h1><p>Build status is matched to each project's configured GitHub repository.</p></div>
             <button class="button button-secondary" (click)="refreshBuilds()">Refresh builds</button>
           </section>
           <section class="panel full-panel">
-            <div class="panel-heading"><div><h2>Recent build runs</h2><p>{{ builds.length }} recorded runs</p></div></div>
+            <div class="panel-heading"><div><h2>Project CI/CD overview</h2><p>{{ projectBuildGroups.length }} projects with a GitHub repository · {{ builds.length }} recorded build runs</p></div></div>
             @if (buildLoadError) { <div class="inline-empty">{{ buildLoadError }}</div> }
-            @if (builds.length) {
+            @if (projectBuildGroups.length) {
               <div class="project-card-list">
-                @for (build of builds; track build.id) {
+                @for (group of projectBuildGroups; track group.project.id) {
                   <article class="project-card">
                     <div class="project-card-top">
                       <div>
-                        <div class="project-card-title"><h3>{{ build.workflowName }}</h3><span class="status-pill" [class.status-approved]="build.status === 'SUCCESS'" [class.status-rejected]="build.status === 'FAILURE'" [class.status-pending]="build.status === 'RUNNING'">{{ build.status }}</span></div>
-                        <p>{{ build.repository }} · {{ build.branch }} · {{ build.triggerEvent }}</p>
-                        <small>Commit {{ build.commitSha.slice(0, 7) }} · Run #{{ build.runId }} (attempt {{ build.runAttempt }})</small>
+                        <div class="project-card-title"><h3>{{ group.project.name }}</h3>
+                          @if (group.latest) {
+                            <span class="status-pill" [class.status-approved]="group.latest.status === 'SUCCESS'" [class.status-rejected]="group.latest.status === 'FAILURE'" [class.status-pending]="group.latest.status === 'RUNNING'">{{ group.latest.status }}</span>
+                          } @else { <span class="status-pill status-pending">NOT RUN YET</span> }
+                        </div>
+                        <p>{{ group.project.repositoryUrl }}</p>
+                        <small>{{ group.builds.length }} recorded runs</small>
                       </div>
-                      <div class="project-meta"><span>Started</span><strong>{{ dateLabel(build.startedAt) }}</strong><span>Finished</span><strong>{{ build.completedAt ? dateLabel(build.completedAt) : 'In progress' }}</strong></div>
+                      <div class="project-meta"><span>Project status</span><strong>{{ statusLabel(projectStatus(group.project)) }}</strong><span>Latest build</span><strong>{{ group.latest ? dateLabel(group.latest.startedAt) : 'No build received' }}</strong></div>
                     </div>
-                    @if (build.errorSummary) { <p class="inline-empty">Build error: {{ build.errorSummary }}</p> }
-                    @if (build.runUrl) { <a class="repository-link" [href]="build.runUrl" target="_blank" rel="noopener noreferrer">↗ Open GitHub Actions run</a> }
+                    <a class="repository-link" [href]="group.project.repositoryUrl" target="_blank" rel="noopener noreferrer">↗ Open project repository</a>
+                    @if (group.builds.length) {
+                      <div class="project-card-list">
+                        @for (build of group.builds; track build.id) {
+                          <div class="project-card">
+                            <div class="project-card-top">
+                              <div><div class="project-card-title"><h4>{{ build.workflowName }}</h4><span class="status-pill" [class.status-approved]="build.status === 'SUCCESS'" [class.status-rejected]="build.status === 'FAILURE'" [class.status-pending]="build.status === 'RUNNING'">{{ build.status }}</span></div>
+                                <p>{{ build.repository }} · {{ build.branch }} · {{ build.triggerEvent }}</p>
+                                <small>Commit {{ build.commitSha.slice(0, 7) }} · Run #{{ build.runId }} (attempt {{ build.runAttempt }})</small>
+                              </div>
+                              <div class="project-meta"><span>Started</span><strong>{{ dateLabel(build.startedAt) }}</strong><span>Finished</span><strong>{{ build.completedAt ? dateLabel(build.completedAt) : 'In progress' }}</strong></div>
+                            </div>
+                            @if (build.errorSummary) { <p class="inline-empty">Build error: {{ build.errorSummary }}</p> }
+                            @if (build.runUrl) { <a class="repository-link" [href]="build.runUrl" target="_blank" rel="noopener noreferrer">↗ Open GitHub Actions run</a> }
+                          </div>
+                        }
+                      </div>
+                    } @else { <p class="inline-empty">No build has been received for this project yet. Add the NeuroForge CI callback workflow to this repository to report its build results.</p> }
                   </article>
                 }
               </div>
             } @else if (!buildLoadError) {
-              <div class="inline-empty">No build records have been received yet. GitHub Actions runs are available in the repository's Actions tab. To show runs here, the deployed backend must be reachable by the workflow and configured with the CI/CD webhook secret.</div>
+              <div class="inline-empty">No visible projects have a GitHub repository URL configured. Add a repository URL when creating or updating a project.</div>
             }
           </section>
         }
