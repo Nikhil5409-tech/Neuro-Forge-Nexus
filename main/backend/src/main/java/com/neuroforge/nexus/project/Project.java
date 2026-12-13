@@ -43,6 +43,14 @@ public class Project {
     private String repositoryUrl;
 
     @Enumerated(EnumType.STRING)
+    @Column(name = "ci_provisioning_status", nullable = false, length = 24)
+    private CiProvisioningStatus ciProvisioningStatus =
+            CiProvisioningStatus.NOT_CONFIGURED;
+
+    @Column(name = "ci_provisioning_error", columnDefinition = "TEXT")
+    private String ciProvisioningError;
+
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 24)
     private ProjectStatus status;
 
@@ -92,6 +100,24 @@ public class Project {
         this.createdBy = createdBy;
         this.status = ProjectStatus.ASSIGNED;
         this.acknowledged = false;
+        this.ciProvisioningStatus = repositoryUrl == null || repositoryUrl.isBlank()
+                ? CiProvisioningStatus.NOT_CONFIGURED
+                : CiProvisioningStatus.PENDING;
+    }
+
+    public void markCiProvisioningPending() {
+        this.ciProvisioningStatus = CiProvisioningStatus.PENDING;
+        this.ciProvisioningError = null;
+    }
+
+    public void markCiProvisioningConfigured() {
+        this.ciProvisioningStatus = CiProvisioningStatus.CONFIGURED;
+        this.ciProvisioningError = null;
+    }
+
+    public void markCiProvisioningFailed(String message) {
+        this.ciProvisioningStatus = CiProvisioningStatus.FAILED;
+        this.ciProvisioningError = message;
     }
 
     public void acknowledge() {
@@ -134,6 +160,8 @@ public class Project {
     public LocalDate getStartDate() { return startDate; }
     public LocalDate getDeadline() { return deadline; }
     public String getRepositoryUrl() { return repositoryUrl; }
+    public CiProvisioningStatus getCiProvisioningStatus() { return ciProvisioningStatus; }
+    public String getCiProvisioningError() { return ciProvisioningError; }
     public ProjectStatus getStatus() { return status; }
     public boolean isAcknowledged() { return acknowledged; }
     public ProjectAssignmentStatus getAssignmentStatus() { return assignmentStatus; }
