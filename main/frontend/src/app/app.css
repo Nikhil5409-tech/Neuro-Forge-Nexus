@@ -241,3 +241,14 @@
     align-items: start;
   }
 }
+
+
+.ci-provisioning-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.55rem;
+  color: #64748b;
+  font-size: 0.8rem;
+}
