@@ -62,7 +62,7 @@ public class BuildController {
             String providedSecret,
             @RequestBody CompleteBuildRequest request
     ) {
-        if (!isValidSecret(providedSecret)) {
+        if (!isValidSecret(request.repository(), providedSecret)) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(Map.of("message", "Invalid CI/CD integration secret"));
         }
