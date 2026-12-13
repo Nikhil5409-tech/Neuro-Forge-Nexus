@@ -20,6 +20,8 @@ public record ProjectResponse(
         boolean acknowledged,
         String assignmentStatus,
         String workspaceStatus,
+        String ciProvisioningStatus,
+        String ciProvisioningError,
         Instant createdAt,
         Instant updatedAt
 ) {
@@ -39,6 +41,8 @@ public record ProjectResponse(
                 project.isAcknowledged(),
                 project.getAssignmentStatus().name(),
                 project.getWorkspaceStatus().name(),
+                project.getCiProvisioningStatus().name(),
+                project.getCiProvisioningError(),
                 project.getCreatedAt(),
                 project.getUpdatedAt()
         );
