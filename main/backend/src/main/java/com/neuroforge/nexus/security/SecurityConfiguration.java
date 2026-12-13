@@ -1,4 +1,3 @@
-
 package com.neuroforge.nexus.security;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -142,8 +141,12 @@ public class SecurityConfiguration {
                         // CI/CD dashboard access.
                         .requestMatchers(HttpMethod.GET, "/api/cicd/builds/**")
                         .hasAnyRole("ADMIN", "DEVOPS_ENGINEER")
-                        
-                        .requestMatchers(HttpMethod.POST, "/api/cicd/github/verify").hasRole("ADMIN")
+
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/api/cicd/github/verify",
+                                "/api/cicd/github/provision"
+                        ).hasRole("ADMIN")
 
                         .anyRequest().authenticated()
                 )
