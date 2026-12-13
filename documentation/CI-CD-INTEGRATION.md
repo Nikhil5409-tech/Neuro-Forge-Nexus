@@ -1,124 +1,71 @@
-# Connect a project GitHub repository to NeuroForge Nexus
+# Automatic project CI/CD provisioning
 
-NeuroForge Nexus does not need to be added as a GitHub collaborator. The repository owner or an authorized DevOps administrator configures the workflow and stores the webhook secret in that repository.
+NeuroForge Nexus configures CI for a project repository when an administrator creates the project with a GitHub repository URL. The repository owner does not need to add a workflow file or copy the CI/CD secret manually.
 
-## What is required
+## What happens during project creation
 
-1. The project must have its GitHub repository URL saved in NeuroForge Nexus.
-2. The repository owner adds a GitHub Actions workflow to that repository.
-3. In the repository, open **Settings → Secrets and variables → Actions → New repository secret**.
-4. Create a secret named `NEUROFORGE_CICD_SECRET`. Its value must exactly match the `CICD_WEBHOOK_SECRET` environment variable configured on the NeuroForge Nexus backend. Never put the value in source code or commit it.
-5. Ensure the hosted NeuroForge Nexus backend is reachable at `https://neuro-forge-nexus.onrender.com`.
+1. The Admin submits the project details and an existing GitHub repository URL.
+2. The project is committed to the Nexus database first.
+3. After the database transaction commits, Nexus authenticates with its configured GitHub App.
+4. Nexus writes the encrypted `NEUROFORGE_CICD_SECRET` repository Actions secret using GitHub's repository public key and libsodium sealed-box encryption.
+5. Nexus creates or updates `.github/workflows/neuroforge-ci.yml`.
+6. The project CI provisioning status is saved as `CONFIGURED` or `FAILED`. A GitHub provisioning failure does not roll back or delete the project.
+7. On the next push, pull request, or manual workflow dispatch, GitHub Actions builds/tests the project and reports its run status to Nexus.
 
-## Workflow for the College Event Management System repository
+## Supported repository layouts
 
-The current College Event Management System repository contains a static website (`index.html`, `style.css`, and `script.js`). This workflow checks that the required files exist and that the JavaScript parses. It reports each run to NeuroForge Nexus.
+The managed workflow currently recognizes these root-level project types:
 
-Save this as `.github/workflows/neuroforge-ci.yml` in the project's repository:
+- Maven projects containing `pom.xml`: runs `mvn verify` using Java 21.
+- Node projects containing `package.json`: installs dependencies, runs the optional build script, and runs the optional test script using Node 20.
+- Static websites containing `index.html`: checks the HTML file and, when present, CSS and JavaScript files (including `node --check script.js`).
 
-```yaml
-name: NeuroForge Project CI
+Repositories with none of these root-level project descriptors fail validation. Projects with build files in a nested subdirectory need a workflow tailored to that repository layout.
 
-on:
-  push:
-    branches: ["main"]
-  workflow_dispatch:
+## Required backend configuration
 
-permissions:
-  contents: read
+The hosted backend must have these environment variables configured:
 
-jobs:
-  build-and-report:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Report build started
-        id: report_start
-        env:
-          CICD_SECRET: ${{ secrets.NEUROFORGE_CICD_SECRET }}
-          WORKFLOW_NAME: ${{ github.workflow }}
-          REPOSITORY: ${{ github.repository }}
-          BRANCH: ${{ github.head_ref || github.ref_name }}
-          COMMIT_SHA: ${{ github.sha }}
-          RUN_ID: ${{ github.run_id }}
-          RUN_ATTEMPT: ${{ github.run_attempt }}
-          TRIGGER_EVENT: ${{ github.event_name }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          STARTED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-          jq -n \
-            --arg workflowName "$WORKFLOW_NAME" \
-            --arg repository "$REPOSITORY" \
-            --arg branch "$BRANCH" \
-            --arg commitSha "$COMMIT_SHA" \
-            --argjson runId "$RUN_ID" \
-            --argjson runAttempt "$RUN_ATTEMPT" \
-            --arg triggerEvent "$TRIGGER_EVENT" \
-            --arg runUrl "$RUN_URL" \
-            --arg startedAt "$STARTED_AT" \
-            '{workflowName:$workflowName,repository:$repository,branch:$branch,commitSha:$commitSha,runId:$runId,runAttempt:$runAttempt,triggerEvent:$triggerEvent,runUrl:$runUrl,startedAt:$startedAt}' > start.json
-          curl --fail-with-body --silent --show-error \
-            -X POST "https://neuro-forge-nexus.onrender.com/api/cicd/builds/start" \
-            -H "Content-Type: application/json" \
-            -H "X-CICD-SECRET: $CICD_SECRET" \
-            --data-binary @start.json
+- `GITHUB_APP_ID`
+- `GITHUB_INSTALLATION_ID`
+- `GITHUB_PRIVATE_KEY`
+- `CICD_WEBHOOK_SECRET`
 
-      - name: Checkout source
-        uses: actions/checkout@v4
+Keep all values in the backend host's secret environment configuration. Never commit them to source control or paste them into project repositories.
 
-      - name: Validate project files and JavaScript
-        id: quality
-        run: |
-          test -s index.html
-          test -s style.css
-          test -s script.js
-          node --check script.js
+## GitHub App permissions
 
-      - name: Report build completion
-        if: always() && steps.report_start.outcome == 'success'
-        env:
-          CICD_SECRET: ${{ secrets.NEUROFORGE_CICD_SECRET }}
-          REPOSITORY: ${{ github.repository }}
-          RUN_ID: ${{ github.run_id }}
-          RUN_ATTEMPT: ${{ github.run_attempt }}
-          JOB_STATUS: ${{ job.status }}
-          QUALITY_OUTCOME: ${{ steps.quality.outcome }}
-        run: |
-          if [ "$JOB_STATUS" = "cancelled" ]; then
-            BUILD_STATUS="CANCELLED"
-          elif [ "$QUALITY_OUTCOME" = "success" ]; then
-            BUILD_STATUS="SUCCESS"
-          else
-            BUILD_STATUS="FAILURE"
-          fi
-          COMPLETED_AT="$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
-          ERROR_SUMMARY=""
-          if [ "$BUILD_STATUS" = "FAILURE" ]; then
-            ERROR_SUMMARY="Project file validation or JavaScript syntax check failed."
-          fi
-          jq -n \
-            --arg repository "$REPOSITORY" \
-            --argjson runId "$RUN_ID" \
-            --argjson runAttempt "$RUN_ATTEMPT" \
-            --arg status "$BUILD_STATUS" \
-            --arg completedAt "$COMPLETED_AT" \
-            --arg errorSummary "$ERROR_SUMMARY" \
-            '{repository:$repository,runId:$runId,runAttempt:$runAttempt,status:$status,completedAt:$completedAt,errorSummary:$errorSummary}' > complete.json
-          curl --fail-with-body --silent --show-error \
-            -X POST "https://neuro-forge-nexus.onrender.com/api/cicd/builds/complete" \
-            -H "Content-Type: application/json" \
-            -H "X-CICD-SECRET: $CICD_SECRET" \
-            --data-binary @complete.json
+The GitHub App must be installed on each project repository and have:
+
+- Contents: Read and write
+- Workflows: Read and write
+- Actions: Read and write
+- Metadata: Read-only
+
+Nexus does not need to be added as a GitHub collaborator. It uses the installation token from the existing GitHub App.
+
+## Workflow ownership and safety
+
+Nexus manages only `.github/workflows/neuroforge-ci.yml`. It creates the file if it does not exist. If a file already exists at that path and does not contain the Nexus management marker, provisioning stops rather than overwriting an unrelated workflow.
+
+The Actions secret is encrypted for GitHub's repository public key before it is sent to GitHub. The plaintext webhook secret is not written to the workflow file.
+
+## Project and CI status are separate
+
+Project lifecycle status (Planned/Active/Completed), CI provisioning status (Not configured/Pending/Configured/Failed), build status (Running/Success/Failure/Cancelled), and deployment status are separate values. This CI workflow reports build status only; it does not deploy the application.
+
+## Provisioning API
+
+Administrators can also retry provisioning for a repository using:
+
+`POST /api/cicd/github/provision`
+
+Request body:
+
+```json
+{
+  "repositoryUrl": "https://github.com/owner/repository"
+}
 ```
 
-## Expected result
-
-After the workflow runs, a build record should appear in **NeuroForge Nexus → Build status**, grouped under the project whose repository URL matches the GitHub `owner/repository` value. The DevOps Engineer sees projects assigned to them.
-
-Project lifecycle status (Planned/Active/Completed), CI build status (Running/Success/Failure/Cancelled), and deployment status are separate. This workflow reports CI build status only; it does not claim that the application has been deployed.
-
-## Notes
-
-- The repository owner must add the workflow and repository secret. NeuroForge Nexus cannot read or create GitHub repository secrets.
-- If the callback receives HTTP 401, the secret does not match or the backend secret is not configured.
-- If the workflow cannot reach the backend, check the Render backend service and its logs.
-- This sample is appropriate for the current static HTML/CSS/JavaScript project. Replace the quality-check step with the project's real build and test commands when its technology stack changes.
+This endpoint is Admin-only. It is useful for retrying a project whose automatic provisioning status is `FAILED`.
