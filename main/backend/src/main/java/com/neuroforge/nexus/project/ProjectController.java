@@ -11,6 +11,7 @@ import com.neuroforge.nexus.api.dto.ProjectTesterAssignmentResponse;
 import com.neuroforge.nexus.api.dto.ProjectResponse;
 import com.neuroforge.nexus.api.dto.ProjectUpdateRequest;
 import com.neuroforge.nexus.api.dto.ProjectWorkspaceStatusRequest;
+import com.neuroforge.nexus.api.dto.SprintResponse;
 import com.neuroforge.nexus.sprint.SprintService;
 import com.neuroforge.nexus.sprint.SprintStatus;
 import org.springframework.context.ApplicationEventPublisher;
