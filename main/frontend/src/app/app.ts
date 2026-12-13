@@ -401,7 +401,12 @@ export class App implements OnInit {
   }
 
   private normalizeRepository(value: string): string {
-    return value.trim().replace(/^https?:\/\//i, '').replace(/\.git$/i, '').replace(/\/$/, '').toLowerCase();
+    return value.trim()
+      .replace(/^git@github\.com:/i, '')
+      .replace(/^https?:\/\/(www\.)?github\.com\//i, '')
+      .replace(/\.git$/i, '')
+      .replace(/\/$/, '')
+      .toLowerCase();
   }
 
   private loadBuilds(): void {
