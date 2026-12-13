@@ -390,6 +390,23 @@ export class App implements OnInit {
     this.loadBuilds();
   }
 
+  retryCiProvisioning(project: WorkspaceProject): void {
+    if (!this.isAdmin || !project.repositoryUrl) return;
+    this.api.retryProjectCiProvisioning(project.id).subscribe({
+      next: (updated) => {
+        this.projects = this.projects.map((item) => item.id === updated.id ? updated : item);
+        this.notice = updated.ciProvisioningStatus === 'CONFIGURED'
+          ? `CI setup completed for ${updated.name}.`
+          : `CI setup status: ${updated.ciProvisioningStatus ?? 'PENDING'}.`;
+        this.changeDetector.markForCheck();
+      },
+      error: (error: unknown) => {
+        this.notice = this.errorMessage(error, 'CI setup retry failed.');
+        this.changeDetector.markForCheck();
+      },
+    });
+  }
+
   get projectBuildGroups(): { project: WorkspaceProject; builds: BuildRecord[]; latest: BuildRecord | null }[] {
     return this.projects
       .filter((project) => !!project.repositoryUrl?.trim())
