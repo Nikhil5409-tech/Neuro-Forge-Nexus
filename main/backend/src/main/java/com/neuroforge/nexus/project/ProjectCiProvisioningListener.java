@@ -24,9 +24,13 @@ public class ProjectCiProvisioningListener {
         this.statusService = statusService;
     }
 
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    @TransactionalEventListener(
+            phase = TransactionPhase.AFTER_COMMIT,
+            fallbackExecution = true
+    )
     public void provisionAfterProjectCommit(ProjectCiProvisioningRequested event) {
         try {
+            statusService.markPending(event.projectId());
             github.provisionCi(event.repositoryUrl());
             statusService.markConfigured(event.projectId());
             log.info("GitHub CI configured for project {}", event.projectId());
