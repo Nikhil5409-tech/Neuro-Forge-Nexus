@@ -1,13 +1,21 @@
-
 package com.neuroforge.nexus.cicd;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.goterl.lazysodium.LazySodiumJava;
+import com.goterl.lazysodium.SodiumJava;
+import com.goterl.lazysodium.utils.Key;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
+import java.util.HexFormat;
+import java.util.Map;
 import java.util.regex.Pattern;
 
 @Service
@@ -15,12 +23,156 @@ public class GitHubRepositoryService {
 
     private static final Pattern OWNER_OR_REPO =
             Pattern.compile("[A-Za-z0-9_.-]+");
+    private static final String WORKFLOW_PATH =
+            ".github/workflows/neuroforge-ci.yml";
+    private static final String SECRET_NAME = "NEUROFORGE_CICD_SECRET";
+    private static final String WORKFLOW_MARKER =
+            "# Managed by NeuroForge Nexus. Changes may be replaced during reprovisioning.";
+
+    private static final String WORKFLOW_CONTENT = """
+            # Managed by NeuroForge Nexus. Changes may be replaced during reprovisioning.
+            name: NeuroForge Project CI
+
+            on:
+              push:
+              pull_request:
+              workflow_dispatch:
+
+            permissions:
+              contents: read
+
+            jobs:
+              build-and-report:
+                runs-on: ubuntu-latest
+                steps:
+                  - name: Report build started
+                    id: report_start
+                    env:
+                      CICD_SECRET: ${{ secrets.NEUROFORGE_CICD_SECRET }}
+                      WORKFLOW_NAME: ${{ github.workflow }}
+                      REPOSITORY: ${{ github.repository }}
+                      BRANCH: ${{ github.head_ref || github.ref_name }}
+                      COMMIT_SHA: ${{ github.sha }}
+                      RUN_ID: ${{ github.run_id }}
+                      RUN_ATTEMPT: ${{ github.run_attempt }}
+                      TRIGGER_EVENT: ${{ github.event_name }}
+                      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+                    run: |
+                      STARTED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+                      jq -n \\
+                        --arg workflowName "$WORKFLOW_NAME" \\
+                        --arg repository "$REPOSITORY" \\
+                        --arg branch "$BRANCH" \\
+                        --arg commitSha "$COMMIT_SHA" \\
+                        --argjson runId "$RUN_ID" \\
+                        --argjson runAttempt "$RUN_ATTEMPT" \\
+                        --arg triggerEvent "$TRIGGER_EVENT" \\
+                        --arg runUrl "$RUN_URL" \\
+                        --arg startedAt "$STARTED_AT" \\
+                        '{workflowName:$workflowName,repository:$repository,branch:$branch,commitSha:$commitSha,runId:$runId,runAttempt:$runAttempt,triggerEvent:$triggerEvent,runUrl:$runUrl,startedAt:$startedAt}' > start.json
+                      curl --fail-with-body --silent --show-error \\
+                        -X POST "https://neuro-forge-nexus.onrender.com/api/cicd/builds/start" \\
+                        -H "Content-Type: application/json" \\
+                        -H "X-CICD-SECRET: $CICD_SECRET" \\
+                        --data-binary @start.json
+
+                  - name: Checkout source
+                    uses: actions/checkout@v4
+
+                  - name: Set up Java
+                    if: hashFiles('pom.xml') != ''
+                    uses: actions/setup-java@v4
+                    with:
+                      distribution: temurin
+                      java-version: '21'
+                      cache: maven
+
+                  - name: Set up Node.js
+                    if: hashFiles('package.json') != ''
+                    uses: actions/setup-node@v4
+                    with:
+                      node-version: '20'
+                      cache: npm
+
+                  - name: Build and test Maven project
+                    if: hashFiles('pom.xml') != ''
+                    run: mvn --batch-mode --no-transfer-progress verify
+
+                  - name: Build and test Node project
+                    if: hashFiles('package.json') != ''
+                    env:
+                      CI: 'true'
+                    run: |
+                      if [ -f package-lock.json ]; then
+                        npm ci
+                      else
+                        npm install
+                      fi
+                      npm run build --if-present
+                      npm test --if-present
+
+                  - name: Validate static website
+                    if: hashFiles('pom.xml') == '' && hashFiles('package.json') == '' && hashFiles('index.html') != ''
+                    run: |
+                      test -s index.html
+                      if [ -f style.css ]; then test -s style.css; fi
+                      if [ -f script.js ]; then
+                        test -s script.js
+                        node --check script.js
+                      fi
+
+                  - name: Reject unsupported repository layout
+                    if: hashFiles('pom.xml') == '' && hashFiles('package.json') == '' && hashFiles('index.html') == ''
+                    run: |
+                      echo "No supported root project descriptor found (pom.xml, package.json, or index.html)."
+                      exit 1
+
+                  - name: Report build completion
+                    if: always() && steps.report_start.outcome == 'success'
+                    env:
+                      CICD_SECRET: ${{ secrets.NEUROFORGE_CICD_SECRET }}
+                      REPOSITORY: ${{ github.repository }}
+                      RUN_ID: ${{ github.run_id }}
+                      RUN_ATTEMPT: ${{ github.run_attempt }}
+                      JOB_STATUS: ${{ job.status }}
+                    run: |
+                      if [ "$JOB_STATUS" = "cancelled" ]; then
+                        BUILD_STATUS="CANCELLED"
+                      elif [ "$JOB_STATUS" = "success" ]; then
+                        BUILD_STATUS="SUCCESS"
+                      else
+                        BUILD_STATUS="FAILURE"
+                      fi
+                      COMPLETED_AT="$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
+                      ERROR_SUMMARY=""
+                      if [ "$BUILD_STATUS" = "FAILURE" ]; then
+                        ERROR_SUMMARY="The project's build, tests, or supported-layout validation failed. Inspect the GitHub Actions run for details."
+                      fi
+                      jq -n \\
+                        --arg repository "$REPOSITORY" \\
+                        --argjson runId "$RUN_ID" \\
+                        --argjson runAttempt "$RUN_ATTEMPT" \\
+                        --arg status "$BUILD_STATUS" \\
+                        --arg completedAt "$COMPLETED_AT" \\
+                        --arg errorSummary "$ERROR_SUMMARY" \\
+                        '{repository:$repository,runId:$runId,runAttempt:$runAttempt,status:$status,completedAt:$completedAt,errorSummary:$errorSummary}' > complete.json
+                      curl --fail-with-body --silent --show-error \\
+                        -X POST "https://neuro-forge-nexus.onrender.com/api/cicd/builds/complete" \\
+                        -H "Content-Type: application/json" \\
+                        -H "X-CICD-SECRET: $CICD_SECRET" \\
+                        --data-binary @complete.json
+            """;
 
     private final GitHubAppTokenService tokenService;
     private final RestClient restClient;
+    private final String webhookSecret;
 
-    public GitHubRepositoryService(GitHubAppTokenService tokenService) {
+    public GitHubRepositoryService(
+            GitHubAppTokenService tokenService,
+            @Value("${app.cicd.webhook-secret:}") String webhookSecret
+    ) {
         this.tokenService = tokenService;
+        this.webhookSecret = webhookSecret;
         this.restClient = RestClient.builder()
                 .baseUrl("https://api.github.com")
                 .defaultHeader("Accept", "application/vnd.github+json")
@@ -30,15 +182,11 @@ public class GitHubRepositoryService {
 
     public RepositoryInfo verifyRepository(String repositoryUrl) {
         String[] parts = parseRepositoryUrl(repositoryUrl);
-
-        String owner = parts[0];
-        String repository = parts[1];
-
         String token = tokenService.createInstallationToken();
 
         try {
             JsonNode response = restClient.get()
-                    .uri("/repos/{owner}/{repository}", owner, repository)
+                    .uri("/repos/{owner}/{repository}", parts[0], parts[1])
                     .header("Authorization", "Bearer " + token)
                     .retrieve()
                     .body(JsonNode.class);
@@ -49,32 +197,218 @@ public class GitHubRepositoryService {
                 );
             }
 
-            String fullName = response.get("full_name").asText();
-
-            String defaultBranch = response.hasNonNull("default_branch")
-                    ? response.get("default_branch").asText()
-                    : "main";
-
-            return new RepositoryInfo(
-                    fullName,
-                    defaultBranch,
-                    response.path("private").asBoolean()
-            );
-
+            return repositoryInfo(response);
         } catch (RestClientResponseException exception) {
-            if (exception.getStatusCode() == HttpStatus.NOT_FOUND
-                    || exception.getStatusCode() == HttpStatus.FORBIDDEN) {
-                throw new IllegalArgumentException(
-                        "The GitHub App cannot access this repository. "
-                        + "Check the repository URL and GitHub App installation permissions."
+            throw translateGitHubException(exception, "repository verification");
+        }
+    }
+
+    /**
+     * Installs or updates the Nexus-managed workflow and configures the
+     * repository Actions secret. Existing non-Nexus workflows are never overwritten.
+     */
+    public ProvisioningResult provisionCi(String repositoryUrl) {
+        if (webhookSecret == null || webhookSecret.isBlank()) {
+            throw new IllegalStateException(
+                    "CI/CD webhook secret is not configured on the Nexus backend."
+            );
+        }
+
+        String[] parts = parseRepositoryUrl(repositoryUrl);
+        String owner = parts[0];
+        String repository = parts[1];
+        String token = tokenService.createInstallationToken();
+
+        try {
+            JsonNode repoResponse = restClient.get()
+                    .uri("/repos/{owner}/{repository}", owner, repository)
+                    .header("Authorization", "Bearer " + token)
+                    .retrieve()
+                    .body(JsonNode.class);
+
+            if (repoResponse == null || repoResponse.get("full_name") == null) {
+                throw new IllegalStateException(
+                        "GitHub returned an invalid repository response."
                 );
             }
 
+            RepositoryInfo repositoryInfo = repositoryInfo(repoResponse);
+            configureActionsSecret(owner, repository, token);
+            WorkflowWriteResult workflowResult =
+                    installManagedWorkflow(owner, repository, token);
+
+            return new ProvisioningResult(
+                    repositoryInfo.fullName(),
+                    repositoryInfo.defaultBranch(),
+                    WORKFLOW_PATH,
+                    SECRET_NAME,
+                    workflowResult.action(),
+                    "GitHub Actions CI has been configured for this repository."
+            );
+        } catch (RestClientResponseException exception) {
+            throw translateGitHubException(exception, "CI provisioning");
+        }
+    }
+
+    private void configureActionsSecret(
+            String owner,
+            String repository,
+            String token
+    ) {
+        JsonNode publicKey = restClient.get()
+                .uri("/repos/{owner}/{repository}/actions/secrets/public-key",
+                        owner, repository)
+                .header("Authorization", "Bearer " + token)
+                .retrieve()
+                .body(JsonNode.class);
+
+        if (publicKey == null
+                || publicKey.get("key") == null
+                || publicKey.get("key_id") == null) {
             throw new IllegalStateException(
-                    "GitHub repository verification failed with HTTP "
-                    + exception.getStatusCode().value() + "."
+                    "GitHub did not return the repository Actions public key."
             );
         }
+
+        try {
+            LazySodiumJava sodium = new LazySodiumJava(
+                    new SodiumJava(), StandardCharsets.UTF_8
+            );
+            String encryptedHex = sodium.cryptoBoxSealEasy(
+                    webhookSecret,
+                    Key.fromBase64String(publicKey.get("key").asText())
+            );
+            String encryptedValue = Base64.getEncoder().encodeToString(
+                    HexFormat.of().parseHex(encryptedHex)
+            );
+
+            restClient.put()
+                    .uri("/repos/{owner}/{repository}/actions/secrets/{secretName}",
+                            owner, repository, SECRET_NAME)
+                    .header("Authorization", "Bearer " + token)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of(
+                            "encrypted_value", encryptedValue,
+                            "key_id", publicKey.get("key_id").asText()
+                    ))
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (RestClientResponseException exception) {
+            throw translateGitHubException(exception, "Actions secret configuration");
+        } catch (Exception exception) {
+            throw new IllegalStateException(
+                    "Unable to encrypt the CI/CD secret for GitHub Actions.",
+                    exception
+            );
+        }
+    }
+
+    private WorkflowWriteResult installManagedWorkflow(
+            String owner,
+            String repository,
+            String token
+    ) {
+        JsonNode existingFile = null;
+        try {
+            existingFile = restClient.get()
+                    .uri("/repos/{owner}/{repository}/contents/.github/workflows/neuroforge-ci.yml",
+                            owner, repository)
+                    .header("Authorization", "Bearer " + token)
+                    .retrieve()
+                    .body(JsonNode.class);
+        } catch (RestClientResponseException exception) {
+            if (exception.getStatusCode() != HttpStatus.NOT_FOUND) {
+                throw translateGitHubException(exception, "workflow inspection");
+            }
+        }
+
+        Map<String, Object> requestBody;
+        String action;
+        if (existingFile == null) {
+            requestBody = Map.of(
+                    "message", "Configure NeuroForge Nexus CI workflow",
+                    "content", Base64.getEncoder().encodeToString(
+                            WORKFLOW_CONTENT.getBytes(StandardCharsets.UTF_8)
+                    )
+            );
+            action = "created";
+        } else {
+            String existingContent = decodeGitHubFile(existingFile);
+            if (!existingContent.contains(WORKFLOW_MARKER)) {
+                throw new IllegalStateException(
+                        "A workflow already exists at " + WORKFLOW_PATH
+                        + " and is not managed by NeuroForge Nexus. "
+                        + "It was left unchanged."
+                );
+            }
+            if (existingFile.get("sha") == null) {
+                throw new IllegalStateException(
+                        "GitHub did not return the existing workflow file SHA."
+                );
+            }
+            requestBody = Map.of(
+                    "message", "Update NeuroForge Nexus CI workflow",
+                    "content", Base64.getEncoder().encodeToString(
+                            WORKFLOW_CONTENT.getBytes(StandardCharsets.UTF_8)
+                    ),
+                    "sha", existingFile.get("sha").asText()
+            );
+            action = "updated";
+        }
+
+        restClient.put()
+                .uri("/repos/{owner}/{repository}/contents/.github/workflows/neuroforge-ci.yml",
+                        owner, repository)
+                .header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(requestBody)
+                .retrieve()
+                .toBodilessEntity();
+
+        return new WorkflowWriteResult(action);
+    }
+
+    private String decodeGitHubFile(JsonNode file) {
+        if (file.get("content") == null
+                || !"base64".equalsIgnoreCase(file.path("encoding").asText())) {
+            throw new IllegalStateException(
+                    "GitHub returned an unsupported workflow file encoding."
+            );
+        }
+        return new String(
+                Base64.getMimeDecoder().decode(file.get("content").asText()),
+                StandardCharsets.UTF_8
+        );
+    }
+
+    private RepositoryInfo repositoryInfo(JsonNode response) {
+        String defaultBranch = response.hasNonNull("default_branch")
+                ? response.get("default_branch").asText()
+                : "main";
+        return new RepositoryInfo(
+                response.get("full_name").asText(),
+                defaultBranch,
+                response.path("private").asBoolean()
+        );
+    }
+
+    private RuntimeException translateGitHubException(
+            RestClientResponseException exception,
+            String operation
+    ) {
+        if (exception.getStatusCode() == HttpStatus.NOT_FOUND
+                || exception.getStatusCode() == HttpStatus.FORBIDDEN) {
+            return new IllegalArgumentException(
+                    "The GitHub App cannot complete " + operation
+                    + " for this repository. Check that the App is installed "
+                    + "and has Contents: read/write, Actions: read/write, "
+                    + "and Workflows: read/write permissions."
+            );
+        }
+        return new IllegalStateException(
+                "GitHub " + operation + " failed with HTTP "
+                + exception.getStatusCode().value() + "."
+        );
     }
 
     private String[] parseRepositoryUrl(String repositoryUrl) {
@@ -99,15 +433,11 @@ public class GitHubRepositoryService {
             }
 
             String path = uri.getPath();
-
             if (path == null) {
-                throw new IllegalArgumentException(
-                        "Invalid GitHub repository URL."
-                );
+                throw new IllegalArgumentException("Invalid GitHub repository URL.");
             }
 
             String[] segments = path.replaceAll("^/|/$", "").split("/");
-
             if (segments.length != 2) {
                 throw new IllegalArgumentException(
                         "Enter a repository URL in owner/repository format."
@@ -116,22 +446,17 @@ public class GitHubRepositoryService {
 
             String owner = segments[0];
             String repository = segments[1].replaceFirst("\\.git$", "");
-
             if (!OWNER_OR_REPO.matcher(owner).matches()
                     || !OWNER_OR_REPO.matcher(repository).matches()) {
                 throw new IllegalArgumentException(
                         "The GitHub repository URL contains invalid characters."
                 );
             }
-
             return new String[]{owner, repository};
-
         } catch (IllegalArgumentException exception) {
             throw exception;
         } catch (Exception exception) {
-            throw new IllegalArgumentException(
-                    "Invalid GitHub repository URL."
-            );
+            throw new IllegalArgumentException("Invalid GitHub repository URL.");
         }
     }
 
@@ -139,6 +464,16 @@ public class GitHubRepositoryService {
             String fullName,
             String defaultBranch,
             boolean isPrivate
-    ) {
-    }
+    ) { }
+
+    public record ProvisioningResult(
+            String repository,
+            String defaultBranch,
+            String workflowPath,
+            String secretName,
+            String workflowAction,
+            String message
+    ) { }
+
+    private record WorkflowWriteResult(String action) { }
 }
