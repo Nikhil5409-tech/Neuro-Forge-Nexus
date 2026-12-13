@@ -236,7 +236,7 @@
                   <div class="ci-provisioning-line"><span>CI setup:</span><span class="status-pill" [class.status-approved]="project.ciProvisioningStatus === 'CONFIGURED'" [class.status-rejected]="project.ciProvisioningStatus === 'FAILED'" [class.status-pending]="project.ciProvisioningStatus === 'PENDING' || !project.ciProvisioningStatus">{{ project.ciProvisioningStatus || 'NOT_CONFIGURED' }}</span></div>
                   @if (project.ciProvisioningError) { <small>{{ project.ciProvisioningError }}</small> }
                   @if (isAdmin && project.ciProvisioningStatus === 'FAILED') { <button class="button button-secondary button-small" type="button" (click)="retryCiProvisioning(project)">Retry CI setup</button> }
-                } }</div><div class="project-meta"><span>Manager</span><strong>{{ project.managerName || '—' }}</strong><span>Dates</span><strong>{{ dateLabel(project.startDate) }} – {{ dateLabel(project.expectedEndDate ?? project.deadline) }}</strong></div></div>
+                }</div><div class="project-meta"><span>Manager</span><strong>{{ project.managerName || '—' }}</strong><span>Dates</span><strong>{{ dateLabel(project.startDate) }} – {{ dateLabel(project.expectedEndDate ?? project.deadline) }}</strong></div></div>
                 @if (assignmentPending(project)) { <div class="row-actions"><span class="muted">Project assignment awaiting your response</span><button class="button button-primary button-small" (click)="respondToProject(project, 'ACCEPTED')">Accept</button><button class="button button-quiet button-small" (click)="respondToProject(project, 'DECLINED')">Decline</button></div> }
                 @if (isAdmin || isManager) {
                   <div class="project-workflow">
