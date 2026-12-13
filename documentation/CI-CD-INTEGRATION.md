@@ -56,7 +56,13 @@ Project lifecycle status (Planned/Active/Completed), CI provisioning status (Not
 
 ## Provisioning API
 
-Administrators can also retry provisioning for a repository using:
+Administrators can retry provisioning for a saved project using:
+
+`POST /api/projects/{projectId}/ci/provision`
+
+The endpoint reads the repository URL already saved on that project, runs the same safe provisioning process, and updates its CI provisioning status. It is Admin-only.
+
+The lower-level repository provisioning endpoint is also available for repository verification/integration diagnostics:
 
 `POST /api/cicd/github/provision`
 
@@ -67,5 +73,3 @@ Request body:
   "repositoryUrl": "https://github.com/owner/repository"
 }
 ```
-
-This endpoint is Admin-only. It is useful for retrying a project whose automatic provisioning status is `FAILED`.
