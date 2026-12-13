@@ -8,8 +8,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -19,26 +17,18 @@ import java.util.Map;
 public class BuildController {
 
     private final BuildService buildService;
-    private final String webhookSecret;
+    private final RepositoryWebhookSecretService webhookSecrets;
 
     public BuildController(
             BuildService buildService,
-            @Value("${app.cicd.webhook-secret:}") String webhookSecret
+            RepositoryWebhookSecretService webhookSecrets
     ) {
         this.buildService = buildService;
-        this.webhookSecret = webhookSecret;
+        this.webhookSecrets = webhookSecrets;
     }
 
-    private boolean isValidSecret(String providedSecret) {
-        if (webhookSecret == null || webhookSecret.isBlank()
-                || providedSecret == null) {
-            return false;
-        }
-
-        return MessageDigest.isEqual(
-                webhookSecret.getBytes(StandardCharsets.UTF_8),
-                providedSecret.getBytes(StandardCharsets.UTF_8)
-        );
+    private boolean isValidSecret(String repository, String providedSecret) {
+        return webhookSecrets.isValidSecret(repository, providedSecret);
     }
 
     @PostMapping("/start")
@@ -47,7 +37,7 @@ public class BuildController {
             String providedSecret,
             @RequestBody StartBuildRequest request
     ) {
-        if (!isValidSecret(providedSecret)) {
+        if (!isValidSecret(request.repository(), providedSecret)) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(Map.of("message", "Invalid CI/CD integration secret"));
         }
