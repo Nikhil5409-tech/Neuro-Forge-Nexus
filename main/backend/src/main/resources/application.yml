@@ -46,3 +46,8 @@ app:
 
   cicd:
     webhook-secret: ${CICD_WEBHOOK_SECRET:}
+
+  github:
+    app-id: ${GITHUB_APP_ID:}
+    installation-id: ${GITHUB_INSTALLATION_ID:}
+    private-key: ${GITHUB_PRIVATE_KEY:}
