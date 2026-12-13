@@ -16,6 +16,12 @@ public class ProjectCiProvisioningStatusService {
     }
 
     @Transactional
+    public void markPending(UUID projectId) {
+        Project project = findProject(projectId);
+        project.markCiProvisioningPending();
+    }
+
+    @Transactional
     public void markConfigured(UUID projectId) {
         Project project = findProject(projectId);
         project.markCiProvisioningConfigured();
