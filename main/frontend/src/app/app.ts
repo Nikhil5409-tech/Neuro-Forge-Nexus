@@ -390,6 +390,20 @@ export class App implements OnInit {
     this.loadBuilds();
   }
 
+  get projectBuildGroups(): { project: WorkspaceProject; builds: BuildRecord[]; latest: BuildRecord | null }[] {
+    return this.projects
+      .filter((project) => !!project.repositoryUrl?.trim())
+      .map((project) => {
+        const key = this.normalizeRepository(project.repositoryUrl ?? '');
+        const builds = this.builds.filter((build) => this.normalizeRepository(build.repository) === key);
+        return { project, builds, latest: builds[0] ?? null };
+      });
+  }
+
+  private normalizeRepository(value: string): string {
+    return value.trim().replace(/^https?:\\/\\//i, '').replace(/\\.git$/i, '').replace(/\\/$/, '').toLowerCase();
+  }
+
   private loadBuilds(): void {
     this.buildLoadError = '';
     this.api.builds().subscribe({
