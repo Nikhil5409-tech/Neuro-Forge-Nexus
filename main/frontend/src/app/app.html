@@ -194,7 +194,7 @@
                           </span>
                         </div>
                         @if (group.project.ciProvisioningError) { <small>{{ group.project.ciProvisioningError }}</small> }
-                        @if (isAdmin && group.project.ciProvisioningStatus === 'FAILED') {
+                        @if (isAdmin && ['FAILED', 'NOT_CONFIGURED'].includes(group.project.ciProvisioningStatus || 'NOT_CONFIGURED')) {
                           <button class="button button-secondary button-small" type="button" (click)="retryCiProvisioning(group.project)">Retry CI setup</button>
                         }
                       </div>
