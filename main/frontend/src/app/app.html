@@ -184,6 +184,19 @@
                         </div>
                         <p>{{ group.project.repositoryUrl }}</p>
                         <small>{{ group.builds.length }} recorded runs</small>
+                        <div class="ci-provisioning-line">
+                          <span>CI setup:</span>
+                          <span class="status-pill"
+                            [class.status-approved]="group.project.ciProvisioningStatus === 'CONFIGURED'"
+                            [class.status-rejected]="group.project.ciProvisioningStatus === 'FAILED'"
+                            [class.status-pending]="group.project.ciProvisioningStatus === 'PENDING' || !group.project.ciProvisioningStatus">
+                            {{ group.project.ciProvisioningStatus || 'NOT_CONFIGURED' }}
+                          </span>
+                        </div>
+                        @if (group.project.ciProvisioningError) { <small>{{ group.project.ciProvisioningError }}</small> }
+                        @if (isAdmin && group.project.ciProvisioningStatus === 'FAILED') {
+                          <button class="button button-secondary button-small" type="button" (click)="retryCiProvisioning(group.project)">Retry CI setup</button>
+                        }
                       </div>
                       <div class="project-meta"><span>Project status</span><strong>{{ statusLabel(projectStatus(group.project)) }}</strong><span>Latest build</span><strong>{{ group.latest ? dateLabel(group.latest.startedAt) : 'No build received' }}</strong></div>
                     </div>
@@ -204,7 +217,7 @@
                           </div>
                         }
                       </div>
-                    } @else { <p class="inline-empty">No build has been received for this project yet. Add the NeuroForge CI callback workflow to this repository to report its build results.</p> }
+                    } @else { <p class="inline-empty">No build has been received yet. Once CI setup is configured, the next push or pull request will start the project pipeline.</p> }
                   </article>
                 }
               </div>
@@ -219,7 +232,11 @@
           <section class="panel full-panel"><div class="panel-heading"><div><h2>All projects</h2><p>{{ projects.length }} projects in your workspace</p></div><input class="search-input" type="search" placeholder="⌕  Search projects" [(ngModel)]="projectQuery" /></div>
             @if (filteredProjects.length) { <div class="project-card-list">@for (project of filteredProjects; track project.id) {
               <article class="project-card">
-                <div class="project-card-top"><div><div class="project-card-title"><span [class]="'project-color color-' + ($index % 5)"></span><h3>{{ project.name }}</h3><span [class]="statusClass(projectStatus(project))">{{ statusLabel(projectStatus(project)) }}</span></div><p>{{ project.description }}</p><button class="button button-secondary button-small project-open-button" type="button" (click)="openProjectDetails(project)">{{ selectedProjectId === project.id ? 'Close project view' : 'Open project' }}</button>@if (project.repositoryUrl) { <a class="repository-link" [href]="project.repositoryUrl" target="_blank" rel="noopener noreferrer">↗ GitHub repository</a> }</div><div class="project-meta"><span>Manager</span><strong>{{ project.managerName || '—' }}</strong><span>Dates</span><strong>{{ dateLabel(project.startDate) }} – {{ dateLabel(project.expectedEndDate ?? project.deadline) }}</strong></div></div>
+                <div class="project-card-top"><div><div class="project-card-title"><span [class]="'project-color color-' + ($index % 5)"></span><h3>{{ project.name }}</h3><span [class]="statusClass(projectStatus(project))">{{ statusLabel(projectStatus(project)) }}</span></div><p>{{ project.description }}</p><button class="button button-secondary button-small project-open-button" type="button" (click)="openProjectDetails(project)">{{ selectedProjectId === project.id ? 'Close project view' : 'Open project' }}</button>@if (project.repositoryUrl) { <a class="repository-link" [href]="project.repositoryUrl" target="_blank" rel="noopener noreferrer">↗ GitHub repository</a>
+                  <div class="ci-provisioning-line"><span>CI setup:</span><span class="status-pill" [class.status-approved]="project.ciProvisioningStatus === 'CONFIGURED'" [class.status-rejected]="project.ciProvisioningStatus === 'FAILED'" [class.status-pending]="project.ciProvisioningStatus === 'PENDING' || !project.ciProvisioningStatus">{{ project.ciProvisioningStatus || 'NOT_CONFIGURED' }}</span></div>
+                  @if (project.ciProvisioningError) { <small>{{ project.ciProvisioningError }}</small> }
+                  @if (isAdmin && project.ciProvisioningStatus === 'FAILED') { <button class="button button-secondary button-small" type="button" (click)="retryCiProvisioning(project)">Retry CI setup</button> }
+                } }</div><div class="project-meta"><span>Manager</span><strong>{{ project.managerName || '—' }}</strong><span>Dates</span><strong>{{ dateLabel(project.startDate) }} – {{ dateLabel(project.expectedEndDate ?? project.deadline) }}</strong></div></div>
                 @if (assignmentPending(project)) { <div class="row-actions"><span class="muted">Project assignment awaiting your response</span><button class="button button-primary button-small" (click)="respondToProject(project, 'ACCEPTED')">Accept</button><button class="button button-quiet button-small" (click)="respondToProject(project, 'DECLINED')">Decline</button></div> }
                 @if (isAdmin || isManager) {
                   <div class="project-workflow">
