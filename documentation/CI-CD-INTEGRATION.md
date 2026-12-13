@@ -22,8 +22,6 @@ name: NeuroForge Project CI
 on:
   push:
     branches: ["main"]
-  pull_request:
-    branches: ["main"]
   workflow_dispatch:
 
 permissions:
@@ -45,8 +43,8 @@ jobs:
           RUN_ATTEMPT: ${{ github.run_attempt }}
           TRIGGER_EVENT: ${{ github.event_name }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          STARTED_AT: ${{ github.run_started_at }}
         run: |
+          STARTED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           jq -n \
             --arg workflowName "$WORKFLOW_NAME" \
             --arg repository "$REPOSITORY" \
