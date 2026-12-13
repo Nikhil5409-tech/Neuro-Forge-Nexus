@@ -1,4 +1,3 @@
-
 package com.neuroforge.nexus.cicd;
 
 import jakarta.validation.Valid;
@@ -36,10 +35,19 @@ public class GitHubRepositoryController {
         ));
     }
 
+    @PostMapping("/provision")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<GitHubRepositoryService.ProvisioningResult> provision(
+            @Valid @RequestBody RepositoryVerificationRequest request
+    ) {
+        return ResponseEntity.ok(
+                repositoryService.provisionCi(request.repositoryUrl())
+        );
+    }
+
     public record RepositoryVerificationRequest(
             @NotBlank String repositoryUrl
-    ) {
-    }
+    ) { }
 
     public record RepositoryVerificationResponse(
             boolean accessible,
@@ -47,6 +55,5 @@ public class GitHubRepositoryController {
             String defaultBranch,
             boolean isPrivate,
             String message
-    ) {
-    }
+    ) { }
 }
