@@ -58,6 +58,9 @@ public class SecurityConfiguration {
                         .requestMatchers(HttpMethod.POST, "/api/projects")
                         .hasRole("ADMIN")
 
+                        .requestMatchers(HttpMethod.POST, "/api/projects/*/ci/provision")
+                        .hasRole("ADMIN")
+
                         .requestMatchers(HttpMethod.PUT, "/api/projects/*/manager")
                         .hasRole("ADMIN")
 
