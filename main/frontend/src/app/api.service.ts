@@ -47,6 +47,8 @@ export interface Project {
   managerName?: string;
   acknowledged?: boolean;
   repositoryUrl?: string;
+  ciProvisioningStatus?: 'NOT_CONFIGURED' | 'PENDING' | 'CONFIGURED' | 'FAILED';
+  ciProvisioningError?: string | null;
 }
 
 export interface ProjectTask {
@@ -180,6 +182,12 @@ export class ApiService {
 
   deleteProject(projectId: string): Observable<void> {
     return this.http.delete<void>(`${this.baseUrl}/projects/${encodeURIComponent(projectId)}`);
+  }
+
+  retryProjectCiProvisioning(projectId: string): Observable<WorkspaceProject> {
+    return this.http.post<WorkspaceProject>(
+      `${this.baseUrl}/projects/${encodeURIComponent(projectId)}/ci/provision`, {},
+    );
   }
 
   updateProjectStatus(projectId: string, status: ProjectWorkspaceStatus): Observable<WorkspaceProject> {
