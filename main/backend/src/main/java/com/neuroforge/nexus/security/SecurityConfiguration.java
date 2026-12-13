@@ -142,6 +142,8 @@ public class SecurityConfiguration {
                         // CI/CD dashboard access.
                         .requestMatchers(HttpMethod.GET, "/api/cicd/builds/**")
                         .hasAnyRole("ADMIN", "DEVOPS_ENGINEER")
+                        
+                        .requestMatchers(HttpMethod.POST, "/api/cicd/github/verify").hasRole("ADMIN")
 
                         .anyRequest().authenticated()
                 )
