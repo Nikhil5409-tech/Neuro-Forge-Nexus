@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.goterl.lazysodium.LazySodiumJava;
 import com.goterl.lazysodium.SodiumJava;
 import com.goterl.lazysodium.utils.Key;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
@@ -165,14 +164,14 @@ public class GitHubRepositoryService {
 
     private final GitHubAppTokenService tokenService;
     private final RestClient restClient;
-    private final String webhookSecret;
+    private final RepositoryWebhookSecretService webhookSecrets;
 
     public GitHubRepositoryService(
             GitHubAppTokenService tokenService,
-            @Value("${app.cicd.webhook-secret:}") String webhookSecret
+            RepositoryWebhookSecretService webhookSecrets
     ) {
         this.tokenService = tokenService;
-        this.webhookSecret = webhookSecret;
+        this.webhookSecrets = webhookSecrets;
         this.restClient = RestClient.builder()
                 .baseUrl("https://api.github.com")
                 .defaultHeader("Accept", "application/vnd.github+json")
@@ -208,12 +207,6 @@ public class GitHubRepositoryService {
      * repository Actions secret. Existing non-Nexus workflows are never overwritten.
      */
     public ProvisioningResult provisionCi(String repositoryUrl) {
-        if (webhookSecret == null || webhookSecret.isBlank()) {
-            throw new IllegalStateException(
-                    "CI/CD webhook secret is not configured on the Nexus backend."
-            );
-        }
-
         String[] parts = parseRepositoryUrl(repositoryUrl);
         String owner = parts[0];
         String repository = parts[1];
@@ -233,7 +226,9 @@ public class GitHubRepositoryService {
             }
 
             RepositoryInfo repositoryInfo = repositoryInfo(repoResponse);
-            configureActionsSecret(owner, repository, token);
+            String repositorySecret =
+                    webhookSecrets.secretForRepository(repositoryInfo.fullName());
+            configureActionsSecret(owner, repository, token, repositorySecret);
             WorkflowWriteResult workflowResult =
                     installManagedWorkflow(owner, repository, token);
 
@@ -253,7 +248,8 @@ public class GitHubRepositoryService {
     private void configureActionsSecret(
             String owner,
             String repository,
-            String token
+            String token,
+            String repositorySecret
     ) {
         JsonNode publicKey = restClient.get()
                 .uri("/repos/{owner}/{repository}/actions/secrets/public-key",
@@ -275,7 +271,7 @@ public class GitHubRepositoryService {
                     new SodiumJava(), StandardCharsets.UTF_8
             );
             String encryptedHex = sodium.cryptoBoxSealEasy(
-                    webhookSecret,
+                    repositorySecret,
                     Key.fromBase64String(publicKey.get("key").asText())
             );
             String encryptedValue = Base64.getEncoder().encodeToString(
