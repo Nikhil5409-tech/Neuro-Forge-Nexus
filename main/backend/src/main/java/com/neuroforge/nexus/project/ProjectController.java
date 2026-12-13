@@ -33,6 +33,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 @RestController
@@ -67,7 +68,18 @@ public class ProjectController {
             @PathVariable UUID projectId,
             @Valid @RequestBody ProjectUpdateRequest request
     ) {
-        return projects.update(projectId, request);
+        ProjectResponse previous = projects.get(projectId);
+        ProjectResponse updated = projects.update(projectId, request);
+        if (!Objects.equals(previous.repositoryUrl(), updated.repositoryUrl())
+                && updated.repositoryUrl() != null
+                && !updated.repositoryUrl().isBlank()) {
+            events.publishEvent(new ProjectCiProvisioningRequested(
+                    updated.id(),
+                    updated.repositoryUrl()
+            ));
+            return projects.get(projectId);
+        }
+        return updated;
     }
 
     @PatchMapping("/{projectId}/status")
@@ -106,6 +118,22 @@ public class ProjectController {
             return projects.get(created.id());
         }
         return created;
+    }
+
+    @PostMapping("/{projectId}/ci/provision")
+    public ProjectResponse retryCiProvisioning(@PathVariable UUID projectId) {
+        ProjectResponse project = projects.get(projectId);
+        if (project.repositoryUrl() == null || project.repositoryUrl().isBlank()) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Add a GitHub repository URL before configuring CI."
+            );
+        }
+        events.publishEvent(new ProjectCiProvisioningRequested(
+                project.id(),
+                project.repositoryUrl()
+        ));
+        return projects.get(projectId);
     }
 
     @PatchMapping("/{projectId}/acknowledge")
