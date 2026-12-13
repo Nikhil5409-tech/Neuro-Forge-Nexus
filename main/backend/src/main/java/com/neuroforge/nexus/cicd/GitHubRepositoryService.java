@@ -392,19 +392,29 @@ public class GitHubRepositoryService {
             RestClientResponseException exception,
             String operation
     ) {
+        // GitHub's response body contains the actionable API error (for example,
+        // "Resource not accessible by integration"). Keep it in server logs so
+        // provisioning failures can be diagnosed without exposing credentials.
+        String responseBody = exception.getResponseBodyAsString();
+        if (responseBody == null || responseBody.isBlank()) {
+            responseBody = exception.getStatusText();
+        }
+        responseBody = responseBody == null ? "" : responseBody
+                .replaceAll("[\\r\\n\\t]+", " ")
+                .trim();
+        if (responseBody.length() > 1000) {
+            responseBody = responseBody.substring(0, 1000);
+        }
+
+        String message = "GitHub " + operation + " failed with HTTP "
+                + exception.getStatusCode().value()
+                + (responseBody.isBlank() ? "." : ": " + responseBody);
+
         if (exception.getStatusCode() == HttpStatus.NOT_FOUND
                 || exception.getStatusCode() == HttpStatus.FORBIDDEN) {
-            return new IllegalArgumentException(
-                    "The GitHub App cannot complete " + operation
-                    + " for this repository. Check that the App is installed "
-                    + "and has Contents: read/write, Actions: read/write, "
-                    + "and Workflows: read/write permissions."
-            );
+            return new IllegalArgumentException(message);
         }
-        return new IllegalStateException(
-                "GitHub " + operation + " failed with HTTP "
-                + exception.getStatusCode().value() + "."
-        );
+        return new IllegalStateException(message, exception);
     }
 
     private String[] parseRepositoryUrl(String repositoryUrl) {
