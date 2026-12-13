@@ -7,7 +7,7 @@ NeuroForge Nexus configures CI for a project repository when an administrator cr
 1. The Admin submits the project details and an existing GitHub repository URL.
 2. The project is committed to the Nexus database first.
 3. After the database transaction commits, Nexus authenticates with its configured GitHub App.
-4. Nexus writes the encrypted `NEUROFORGE_CICD_SECRET` repository Actions secret using GitHub's repository public key and libsodium sealed-box encryption.
+4. Nexus derives a unique callback secret for that repository from the backend-only `CICD_WEBHOOK_SECRET` master key, then writes the derived value as the encrypted `NEUROFORGE_CICD_SECRET` Actions secret using GitHub's repository public key and libsodium sealed-box encryption.
 5. Nexus creates or updates `.github/workflows/neuroforge-ci.yml`.
 6. The project CI provisioning status is saved as `CONFIGURED` or `FAILED`. A GitHub provisioning failure does not roll back or delete the project.
 7. On the next push, pull request, or manual workflow dispatch, GitHub Actions builds/tests the project and reports its run status to Nexus.
@@ -31,7 +31,7 @@ The hosted backend must have these environment variables configured:
 - `GITHUB_PRIVATE_KEY`
 - `CICD_WEBHOOK_SECRET`
 
-Keep all values in the backend host's secret environment configuration. Never commit them to source control or paste them into project repositories.
+Keep all values in the backend host's secret environment configuration. In particular, `CICD_WEBHOOK_SECRET` is the master key used to derive repository-specific callback secrets. Never commit it to source control or paste it into project repositories.
 
 ## GitHub App permissions
 
@@ -48,7 +48,7 @@ Nexus does not need to be added as a GitHub collaborator. It uses the installati
 
 Nexus manages only `.github/workflows/neuroforge-ci.yml`. It creates the file if it does not exist. If a file already exists at that path and does not contain the Nexus management marker, provisioning stops rather than overwriting an unrelated workflow.
 
-The Actions secret is encrypted for GitHub's repository public key before it is sent to GitHub. The plaintext webhook secret is not written to the workflow file.
+The Actions secret is encrypted for GitHub's repository public key before it is sent to GitHub. The backend master secret is never copied to a project repository. Each repository receives a different derived callback secret, so a compromised project repository cannot forge build callbacks for another project. The plaintext derived secret is not written to the workflow file.
 
 ## Project and CI status are separate
 
