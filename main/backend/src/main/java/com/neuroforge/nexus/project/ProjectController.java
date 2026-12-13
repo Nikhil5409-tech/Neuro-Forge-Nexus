@@ -11,9 +11,9 @@ import com.neuroforge.nexus.api.dto.ProjectTesterAssignmentResponse;
 import com.neuroforge.nexus.api.dto.ProjectResponse;
 import com.neuroforge.nexus.api.dto.ProjectUpdateRequest;
 import com.neuroforge.nexus.api.dto.ProjectWorkspaceStatusRequest;
-import com.neuroforge.nexus.api.dto.SprintResponse;
 import com.neuroforge.nexus.sprint.SprintService;
 import com.neuroforge.nexus.sprint.SprintStatus;
+import org.springframework.context.ApplicationEventPublisher;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.data.domain.Page;
@@ -40,10 +40,16 @@ import java.util.UUID;
 public class ProjectController {
     private final ProjectService projects;
     private final SprintService sprints;
+    private final ApplicationEventPublisher events;
 
-    public ProjectController(ProjectService projects, SprintService sprints) {
+    public ProjectController(
+            ProjectService projects,
+            SprintService sprints,
+            ApplicationEventPublisher events
+    ) {
         this.projects = projects;
         this.sprints = sprints;
+        this.events = events;
     }
 
     @GetMapping
@@ -87,10 +93,19 @@ public class ProjectController {
     ) {
         return sprints.list(projectId, status, search, pageable);
     }
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public ProjectResponse create(@Valid @RequestBody ProjectRequest request) {
-        return projects.create(request);
+        ProjectResponse created = projects.create(request);
+        if (created.repositoryUrl() != null && !created.repositoryUrl().isBlank()) {
+            events.publishEvent(new ProjectCiProvisioningRequested(
+                    created.id(),
+                    created.repositoryUrl()
+            ));
+            return projects.get(created.id());
+        }
+        return created;
     }
 
     @PatchMapping("/{projectId}/acknowledge")
