@@ -42,7 +42,6 @@ jobs:
 
           curl --fail-with-body --silent --show-error \
             --connect-timeout 10 --max-time 30 \
-            --connect-timeout 10 --max-time 30 \
             --retry 3 --retry-all-errors --retry-delay 2 \
             -X POST "${WEBHOOK_URL%/}/start" \
             -H "Content-Type: application/json" \
