@@ -28,6 +28,8 @@ The canonical workflow performs:
 
 A redundant frontend-only workflow was removed from this hardening branch so the frontend suite is not run twice for each push.
 
+The generated per-project GitHub Actions workflow now discovers nested Maven, Node and static-site project roots, builds each outermost project root, and applies bounded timeouts to its build-history callbacks. This supports repositories whose backend and frontend build descriptors are not at the repository root.
+
 ## Test execution hardening
 
 The Test Execution service keeps the existing REST routes, database model and response DTO. It explicitly normalizes user-entered result and notes, verifies the test case is active, and delegates authorization to the existing testing-access service before saving.
