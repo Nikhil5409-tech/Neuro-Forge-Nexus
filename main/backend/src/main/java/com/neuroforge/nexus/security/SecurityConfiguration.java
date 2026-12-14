@@ -133,6 +133,11 @@ public class SecurityConfiguration {
                         .requestMatchers("/api/developers")
                         .hasAnyRole("ADMIN", "PROJECT_MANAGER")
 
+                        // SonarCloud quality metrics are visible to all five workspace roles.
+                        // The service scopes results through ProjectService.visibleProjects().
+                        .requestMatchers(HttpMethod.GET, "/api/quality/sonar")
+                        .hasAnyRole("ADMIN", "PROJECT_MANAGER", "DEVELOPER", "TESTER", "DEVOPS_ENGINEER")
+
                         // CI/CD integration endpoints.
                         // The controller independently validates X-CICD-SECRET.
                         .requestMatchers(
