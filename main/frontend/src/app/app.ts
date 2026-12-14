@@ -453,7 +453,7 @@ export class App implements OnInit {
       next: (updated) => {
         this.projects = this.projects.map((item) => item.id === updated.id ? updated : item);
         this.notice = updated.ciProvisioningStatus === 'CONFIGURED'
-          ? `CI setup completed for ${updated.name}.`
+          ? `CI workflow update requested for ${updated.name}. GitHub Actions will receive the managed workflow shortly.`
           : `CI setup status: ${updated.ciProvisioningStatus ?? 'PENDING'}.`;
         this.changeDetector.markForCheck();
       },
