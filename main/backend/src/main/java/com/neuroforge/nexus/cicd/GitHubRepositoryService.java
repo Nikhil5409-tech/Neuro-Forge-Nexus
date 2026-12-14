@@ -174,7 +174,7 @@ public class GitHubRepositoryService {
                             exit 1
                           fi
 
-                          npm ci
+                          npm ci --ignore-scripts
                           npm run build --if-present
                           npm test --if-present
                         )
