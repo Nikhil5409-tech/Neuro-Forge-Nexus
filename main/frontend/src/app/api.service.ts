@@ -81,6 +81,24 @@ export interface NotificationItem {
   read: boolean;
 }
 
+export interface SonarQualityProject {
+  projectId: string;
+  projectName: string;
+  repositoryUrl: string | null;
+  projectKey: string | null;
+  connected: boolean;
+  available: boolean;
+  message: string | null;
+  qualityGate: string | null;
+  bugs: number | null;
+  vulnerabilities: number | null;
+  codeSmells: number | null;
+  coverage: number | null;
+  duplicatedLinesDensity: number | null;
+  linesOfCode: number | null;
+  lastAnalysisDate: string | null;
+}
+
 export interface LoginResponse {
   token: string;
   user: User;
@@ -280,6 +298,10 @@ export class ApiService {
 
   createTestExecution(request: { testCaseId: string; status: string; actualResult: string; notes: string }): Observable<TestExecution> {
     return this.http.post<TestExecution>(`${this.baseUrl}/test-executions`, request);
+  }
+
+  sonarQuality(): Observable<SonarQualityProject[]> {
+    return this.http.get<SonarQualityProject[]>(`${this.baseUrl}/quality/sonar`);
   }
 
   builds(): Observable<BuildRecord[]> {
