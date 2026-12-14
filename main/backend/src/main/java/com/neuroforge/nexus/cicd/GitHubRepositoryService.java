@@ -169,11 +169,12 @@ public class GitHubRepositoryService {
                         echo "Building Node project in $project_dir"
                         (
                           cd "$project_dir"
-                          if [ -f package-lock.json ] || [ -f npm-shrinkwrap.json ]; then
-                            npm ci
-                          else
-                            npm install
+                          if [ ! -f package-lock.json ] && [ ! -f npm-shrinkwrap.json ]; then
+                            echo "ERROR: Node.js projects must commit package-lock.json or npm-shrinkwrap.json."
+                            exit 1
                           fi
+
+                          npm ci
                           npm run build --if-present
                           npm test --if-present
                         )
@@ -202,7 +203,7 @@ public class GitHubRepositoryService {
 
                   - name: SonarQube Cloud code quality analysis
                     if: ${{ vars.SONAR_ENABLED == 'true' }}
-                    uses: SonarSource/sonarqube-scan-action@v5
+                    uses: SonarSource/sonarqube-scan-action@fd88b7d7ccbaefd23d8f36f73b59db7a3d246602 # v6.0.0
                     env:
                       SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
                       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
