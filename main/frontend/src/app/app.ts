@@ -1,7 +1,7 @@
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { catchError, forkJoin, Observable, of } from 'rxjs';
-import { ApiService, LoginResponse, NotificationItem, ProjectTask, TaskPriority, User } from './api.service';
+import { ApiService, LoginResponse, NotificationItem, ProjectTask, TaskPriority, SonarQualityProject, User } from './api.service';
 import {
   ProjectAssignmentHistory,
   ProjectMember,
@@ -82,6 +82,10 @@ export class App implements OnInit {
   bugReports: BugReport[] = [];
   builds: BuildRecord[] = [];
   buildLoadError = '';
+  sonarQualityProjects: SonarQualityProject[] = [];
+  sonarQualityLoadError = '';
+  sonarQualityLoading = false;
+  selectedQualityProjectId = '';
   selectedBuildProjectId = '';
   selectedBugProjectId = '';
   selectedTestCaseProjectId = '';
@@ -133,6 +137,7 @@ export class App implements OnInit {
     { label: 'My tasks', icon: '↗', roles: ['DEVELOPER'] },
     { label: 'Sprints', icon: '◷', roles: ['ADMIN', 'PROJECT_MANAGER', 'DEVELOPER'] },
     { label: 'Build status', icon: '⚙', roles: ['ADMIN', 'DEVOPS_ENGINEER'] },
+    { label: 'Code quality', icon: '◈', roles: ['ADMIN', 'PROJECT_MANAGER', 'DEVELOPER', 'TESTER', 'DEVOPS_ENGINEER'] },
     { label: 'Notifications', icon: '♧', roles: ['ADMIN', 'PROJECT_MANAGER', 'DEVELOPER', 'TESTER', 'DEVOPS_ENGINEER'] },
   ];
 
@@ -428,6 +433,7 @@ export class App implements OnInit {
       if (this.selectedTestCaseProjectId) this.loadTestCases(this.selectedTestCaseProjectId);
     }
     if (view === 'Build status') this.loadBuilds();
+    if (view === 'Code quality') this.loadSonarQuality();
     if (view === 'Team') this.loadTeamAssignments();
     if (view === 'Bug reports') {
       if (!this.selectedBugProjectId || !this.projects.some((project) => project.id === this.selectedBugProjectId)) this.selectedBugProjectId = this.projects[0]?.id ?? '';
@@ -445,6 +451,38 @@ export class App implements OnInit {
 
   onBuildProjectChange(projectId: string): void {
     this.selectedBuildProjectId = projectId;
+  }
+
+  get selectedSonarQuality(): SonarQualityProject | undefined {
+    return this.sonarQualityProjects.find((project) => project.projectId === this.selectedQualityProjectId);
+  }
+
+  refreshSonarQuality(): void {
+    this.loadSonarQuality();
+  }
+
+  private loadSonarQuality(): void {
+    this.sonarQualityLoading = true;
+    this.sonarQualityLoadError = '';
+    this.api.sonarQuality().subscribe({
+      next: (items) => {
+        this.sonarQualityProjects = items;
+        if (!items.some((item) => item.projectId === this.selectedQualityProjectId)) {
+          this.selectedQualityProjectId = items[0]?.projectId ?? '';
+        }
+        this.sonarQualityLoading = false;
+        this.changeDetector.markForCheck();
+      },
+      error: (error: unknown) => {
+        this.sonarQualityLoading = false;
+        this.sonarQualityLoadError = this.errorMessage(error, 'SonarCloud quality metrics could not be loaded.');
+        this.changeDetector.markForCheck();
+      },
+    });
+  }
+
+  onQualityProjectChange(projectId: string): void {
+    this.selectedQualityProjectId = projectId;
   }
 
   retryCiProvisioning(project: WorkspaceProject): void {
@@ -525,6 +563,10 @@ export class App implements OnInit {
     this.bugReports = [];
     this.builds = [];
     this.buildLoadError = '';
+    this.sonarQualityProjects = [];
+    this.sonarQualityLoadError = '';
+    this.sonarQualityLoading = false;
+    this.selectedQualityProjectId = '';
     this.selectedBugProjectId = '';
     this.showBugForm = false;
     this.selectedTestCaseProjectId = '';
