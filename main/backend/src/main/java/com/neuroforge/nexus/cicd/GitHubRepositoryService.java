@@ -200,7 +200,7 @@ public class GitHubRepositoryService {
                         )
                       done <<< "$STATIC_DIRS"
 
-                  - name: SonarQube code quality analysis
+                  - name: SonarQube Cloud code quality analysis
                     if: ${{ vars.SONAR_ENABLED == 'true' }}
                     uses: SonarSource/sonarqube-scan-action@v5
                     env:
@@ -208,9 +208,11 @@ public class GitHubRepositoryService {
                       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
                     with:
                       args: >
-                        -Dsonar.projectKey=neuroforge-${{ github.repository_id }}
+                        -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }}
+                        -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY }}
                         -Dsonar.projectName=${{ github.repository }}
-                        -Dsonar.java.binaries=**/target/classes
+                        -Dsonar.sources=.
+                        -Dsonar.exclusions=**/.git/**,**/node_modules/**,**/target/**,**/dist/**
                         -Dsonar.qualitygate.wait=true
 
                   - name: Report build completion

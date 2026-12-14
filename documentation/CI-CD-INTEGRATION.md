@@ -22,19 +22,26 @@ The managed workflow currently recognizes these root-level project types:
 
 Repositories with none of these root-level project descriptors fail validation. Projects with build files in a nested subdirectory need a workflow tailored to that repository layout.
 
-## SonarQube code quality analysis
+## SonarQube Cloud code quality analysis
 
-The managed workflow includes an optional SonarQube scan after the build and test steps. Enable it by adding the repository Actions variable `SONAR_ENABLED` with value `true`, then add both repository Actions secrets:
+The managed workflow includes an optional SonarQube Cloud scan after build, test, and static-site validation. Enable it separately in each project repository using the repository Actions variable `SONAR_ENABLED=true`.
 
-- `SONAR_HOST_URL`: base URL of your reachable SonarQube server.
-- `SONAR_TOKEN`: analysis token generated for the SonarQube project.
+Configure these repository Actions variables:
 
-If `SONAR_ENABLED` is not `true`, the scan is skipped and existing build/test behavior is unchanged. If enabled but the URL or token is missing or invalid, the scan fails rather than silently reporting success.
+- `SONAR_ENABLED`: `true`
+- `SONAR_ORGANIZATION`: the SonarQube Cloud organization key.
+- `SONAR_PROJECT_KEY`: the exact project key shown by SonarQube Cloud for this repository.
 
-Add these under the GitHub repository's **Settings → Secrets and variables → Actions → New repository secret**. Do not put tokens in the workflow file or backend environment. The workflow uses a stable project key derived from the GitHub repository ID and waits for the Quality Gate result. A failed scan or Quality Gate fails the CI run. If the secrets are absent, the scan is skipped and existing build/test behavior is unchanged.
+Configure these repository Actions secrets:
 
-This integration adds the scan to newly provisioned or subsequently re-provisioned project workflows. Existing repositories must be re-provisioned through the Admin-only CI provisioning action after configuring the SonarQube secrets in that repository. SonarQube server setup and licensing/edition capabilities are managed separately; the scan requires a reachable server and valid token.
+- `SONAR_HOST_URL`: `https://sonarcloud.io`
+- `SONAR_TOKEN`: an analysis token generated in SonarQube Cloud.
 
+Add variables and secrets under **GitHub repository → Settings → Secrets and variables → Actions**. Do not put tokens in the workflow file, project source, or backend environment. The workflow passes the organization and project keys to the scanner and waits for the Quality Gate result. A failed scan or Quality Gate fails the CI run.
+
+The scanner configuration is language-neutral and supports the managed workflow's Maven, Node, and static website repositories. It does not force Java bytecode settings on JavaScript/HTML-only projects.
+
+Existing repositories must be re-provisioned through the Admin-only CI provisioning action after this workflow change is merged. The repository variables and secrets must be configured before the next enabled analysis run. Each SonarQube Cloud project must already exist and its configured project key must match `SONAR_PROJECT_KEY`.
 ## Required backend configuration
 
 The hosted backend must have these environment variables configured:
