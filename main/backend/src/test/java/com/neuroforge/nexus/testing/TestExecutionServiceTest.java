@@ -39,9 +39,8 @@ class TestExecutionServiceTest {
     void setUp() {
         service = new TestExecutionService(testCases, executions, access);
         when(testCase.getProject()).thenReturn(project);
-        when(testCase.getAssignedDeveloper()).thenReturn(null);
-        when(testCase.getId()).thenReturn(testCaseId);
-        when(testCase.getTitle()).thenReturn("Login validation");
+        lenient().when(testCase.getId()).thenReturn(testCaseId);
+        lenient().when(testCase.getTitle()).thenReturn("Login validation");
         when(access.requireUser()).thenReturn(actor);
         when(testCases.findByIdAndArchivedAtIsNull(testCaseId)).thenReturn(Optional.of(testCase));
     }
