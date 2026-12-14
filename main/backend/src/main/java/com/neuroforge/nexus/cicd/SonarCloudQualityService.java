@@ -9,7 +9,6 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
 import java.util.List;
-import java.util.Locale;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -65,7 +64,7 @@ public class SonarCloudQualityService {
                     .body(JsonNode.class);
 
             JsonNode component = response == null ? null : response.path("component");
-            if (component == null || component.isMissingNode() || component.isMissingNode()) {
+            if (component == null || component.isMissingNode() || component.isNull()) {
                 return unavailable(project, projectKey, true,
                         "SonarCloud did not return this project. Check that the project key matches the repository's SonarCloud project.");
             }
