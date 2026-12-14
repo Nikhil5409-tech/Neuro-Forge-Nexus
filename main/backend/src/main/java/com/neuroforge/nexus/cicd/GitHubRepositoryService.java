@@ -87,9 +87,29 @@ public class GitHubRepositoryService {
                       set -euo pipefail
                       find_roots() {
                         local filename="$1"
-                        find . -maxdepth 5 -type f -name "$filename" \\
-                          -not -path './.git/*' -not -path '*/node_modules/*' \\
-                          -not -path '*/target/*' -printf '%h\\n' | sort -u
+                        local candidate
+                        local parent
+                        local covered
+                        local -a candidates=()
+                        local -a selected=()
+                        mapfile -t candidates < <(
+                          find . -maxdepth 5 -type f -name "$filename" \\
+                            -not -path './.git/*' -not -path '*/node_modules/*' \\
+                            -not -path '*/target/*' -printf '%h\\n' | sort -u
+                        )
+                        for candidate in "${candidates[@]}"; do
+                          covered=false
+                          for parent in "${selected[@]}"; do
+                            if [[ "$candidate" == "$parent/"* ]]; then
+                              covered=true
+                              break
+                            fi
+                          done
+                          if [ "$covered" = false ]; then
+                            selected+=("$candidate")
+                          fi
+                        done
+                        printf '%s\\n' "${selected[@]}"
                       }
                       JAVA_DIRS="$(find_roots pom.xml)"
                       NODE_DIRS="$(find_roots package.json)"
