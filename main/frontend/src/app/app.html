@@ -166,7 +166,7 @@
 
         @if (activeView === 'Build status' && (currentUser?.role === 'ADMIN' || currentUser?.role === 'DEVOPS_ENGINEER')) {
           <section class="page-heading">
-            <div><div class="section-kicker">CONTINUOUS INTEGRATION</div><h1>Project pipelines</h1><p>Build status is matched to each project's configured GitHub repository.</p></div>
+            <div><div class="section-kicker">CONTINUOUS INTEGRATION</div><h1>My project pipelines</h1><p>Live build history for projects assigned to you. Each project is matched to its configured GitHub repository.</p></div>
             <button class="button button-secondary" (click)="refreshBuilds()">Refresh builds</button>
           </section>
           @if (builds.length) {
@@ -210,6 +210,11 @@
                       <div class="project-meta"><span>Project status</span><strong>{{ statusLabel(projectStatus(group.project)) }}</strong><span>Latest build</span><strong>{{ group.latest ? dateLabel(group.latest.startedAt) : 'No build received' }}</strong></div>
                     </div>
                     <a class="repository-link" [href]="group.project.repositoryUrl" target="_blank" rel="noopener noreferrer">↗ Open project repository</a>
+                    <div class="project-meta">
+                      <span>Pipeline workflow</span>
+                      <strong>Trigger → Checkout → Detect project → Build &amp; test → Validate → Report result</strong>
+                      <span>Triggers</span><strong>Push · Pull request · Manual run</strong>
+                    </div>
                     @if (group.builds.length) {
                       <div class="project-card-list">
                         @for (build of group.builds; track build.id) {
@@ -226,12 +231,12 @@
                           </div>
                         }
                       </div>
-                    } @else { <p class="inline-empty">No build has been received yet. Once CI setup is configured, the next push or pull request will start the project pipeline.</p> }
+                    } @else { <p class="inline-empty">No build has been received yet. After CI setup is configured, a push, pull request or manual workflow run will start this project's pipeline.</p> }
                   </article>
                 }
               </div>
             } @else if (!buildLoadError) {
-              <div class="inline-empty">No visible projects have a GitHub repository URL configured. Add a repository URL when creating or updating a project.</div>
+              <div class="inline-empty">No assigned project currently has a GitHub repository URL configured. Ask the project manager or administrator to connect the project's repository.</div>
             }
           </section>
         }
