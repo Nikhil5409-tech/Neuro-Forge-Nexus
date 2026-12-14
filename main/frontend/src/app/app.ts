@@ -235,6 +235,17 @@ export class App implements OnInit {
     return this.projects.find((project) => project.id === this.taskData.projectId);
   }
 
+  get selectedTaskDevelopers(): User[] {
+    const assignedIds = new Set((this.projectMembers[this.taskData.projectId] ?? []).map((member) => member.userId));
+    return this.developers.filter((developer) => assignedIds.has(developer.id));
+  }
+
+  onTaskProjectChange(projectId: string): void {
+    this.taskData.projectId = projectId;
+    this.taskData.assigneeId = '';
+    if (projectId) this.loadProjectMembers(projectId);
+  }
+
   get taskBoardColumns() {
     return groupTasksByStatus(this.kanbanTasks);
   }
@@ -549,6 +560,7 @@ export class App implements OnInit {
     this.modalError = '';
     this.editingTaskId = '';
     this.taskData = { projectId: '', title: '', description: '', assigneeId: '', priority: 'MEDIUM', storyPoints: 1, startDate: '', deadline: '' };
+    for (const project of this.assignableProjects) this.loadProjectMembers(project.id);
     this.showTaskForm = true;
   }
 
