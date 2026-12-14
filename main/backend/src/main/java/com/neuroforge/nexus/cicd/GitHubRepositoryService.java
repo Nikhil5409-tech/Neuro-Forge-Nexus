@@ -48,15 +48,15 @@ public class GitHubRepositoryService {
                   - name: Report build started
                     id: report_start
                     env:
-                      CICD_SECRET: \${{ secrets.NEUROFORGE_CICD_SECRET }}
-                      WORKFLOW_NAME: \${{ github.workflow }}
-                      REPOSITORY: \${{ github.repository }}
-                      BRANCH: \${{ github.head_ref || github.ref_name }}
-                      COMMIT_SHA: \${{ github.sha }}
-                      RUN_ID: \${{ github.run_id }}
-                      RUN_ATTEMPT: \${{ github.run_attempt }}
-                      TRIGGER_EVENT: \${{ github.event_name }}
-                      RUN_URL: \${{ github.server_url }}/\${{ github.repository }}/actions/runs/\${{ github.run_id }}
+                      CICD_SECRET: ${{ secrets.NEUROFORGE_CICD_SECRET }}
+                      WORKFLOW_NAME: ${{ github.workflow }}
+                      REPOSITORY: ${{ github.repository }}
+                      BRANCH: ${{ github.head_ref || github.ref_name }}
+                      COMMIT_SHA: ${{ github.sha }}
+                      RUN_ID: ${{ github.run_id }}
+                      RUN_ATTEMPT: ${{ github.run_attempt }}
+                      TRIGGER_EVENT: ${{ github.event_name }}
+                      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
                     run: |
                       STARTED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
                       jq -n \\
@@ -126,7 +126,7 @@ public class GitHubRepositoryService {
                   - name: Build and test Maven projects
                     if: steps.detect.outputs.java_dirs != ''
                     env:
-                      JAVA_DIRS: \${{ steps.detect.outputs.java_dirs }}
+                      JAVA_DIRS: ${{ steps.detect.outputs.java_dirs }}
                     shell: bash
                     run: |
                       set -euo pipefail
@@ -139,7 +139,7 @@ public class GitHubRepositoryService {
                   - name: Build and test Node projects
                     if: steps.detect.outputs.node_dirs != ''
                     env:
-                      NODE_DIRS: \${{ steps.detect.outputs.node_dirs }}
+                      NODE_DIRS: ${{ steps.detect.outputs.node_dirs }}
                       CI: 'true'
                     shell: bash
                     run: |
@@ -162,7 +162,7 @@ public class GitHubRepositoryService {
                   - name: Validate static websites
                     if: steps.detect.outputs.static_dirs != ''
                     env:
-                      STATIC_DIRS: \${{ steps.detect.outputs.static_dirs }}
+                      STATIC_DIRS: ${{ steps.detect.outputs.static_dirs }}
                     shell: bash
                     run: |
                       set -euo pipefail
@@ -183,11 +183,11 @@ public class GitHubRepositoryService {
                   - name: Report build completion
                     if: always() && steps.report_start.outcome == 'success'
                     env:
-                      CICD_SECRET: \${{ secrets.NEUROFORGE_CICD_SECRET }}
-                      REPOSITORY: \${{ github.repository }}
-                      RUN_ID: \${{ github.run_id }}
-                      RUN_ATTEMPT: \${{ github.run_attempt }}
-                      JOB_STATUS: \${{ job.status }}
+                      CICD_SECRET: ${{ secrets.NEUROFORGE_CICD_SECRET }}
+                      REPOSITORY: ${{ github.repository }}
+                      RUN_ID: ${{ github.run_id }}
+                      RUN_ATTEMPT: ${{ github.run_attempt }}
+                      JOB_STATUS: ${{ job.status }}
                     run: |
                       if [ "$JOB_STATUS" = "cancelled" ]; then
                         BUILD_STATUS="CANCELLED"
