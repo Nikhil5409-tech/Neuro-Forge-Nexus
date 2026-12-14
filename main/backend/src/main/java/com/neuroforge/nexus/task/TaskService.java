@@ -151,7 +151,8 @@ public class TaskService {
                 startDate, request.deadline(), project, developer, manager
         ));
         if (!members.existsByProjectIdAndUserId(project.getId(), developer.getId())) {
-            members.save(new ProjectMember(project, developer, manager));
+            throw new DomainException(HttpStatus.BAD_REQUEST,
+                    "Assign the developer to this project's team before assigning tasks.");
         }
         task.setStoryPoints(request.storyPoints());
         record(task, manager, "CREATED", null, null, "Task created.");
