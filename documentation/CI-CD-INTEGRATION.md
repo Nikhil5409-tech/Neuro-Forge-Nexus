@@ -24,10 +24,12 @@ Repositories with none of these root-level project descriptors fail validation. 
 
 ## SonarQube code quality analysis
 
-The managed workflow includes an optional SonarQube scan after the build and test steps. It runs only when both repository Actions secrets are configured:
+The managed workflow includes an optional SonarQube scan after the build and test steps. Enable it by adding the repository Actions variable `SONAR_ENABLED` with value `true`, then add both repository Actions secrets:
 
 - `SONAR_HOST_URL`: base URL of your reachable SonarQube server.
 - `SONAR_TOKEN`: analysis token generated for the SonarQube project.
+
+If `SONAR_ENABLED` is not `true`, the scan is skipped and existing build/test behavior is unchanged. If enabled but the URL or token is missing or invalid, the scan fails rather than silently reporting success.
 
 Add these under the GitHub repository's **Settings → Secrets and variables → Actions → New repository secret**. Do not put tokens in the workflow file or backend environment. The workflow uses a stable project key derived from the GitHub repository ID and waits for the Quality Gate result. A failed scan or Quality Gate fails the CI run. If the secrets are absent, the scan is skipped and existing build/test behavior is unchanged.
 
