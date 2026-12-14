@@ -30,6 +30,17 @@ Foreign keys enforce that referenced users, projects, tasks, and sprints exist. 
 | V4 | Sprints and same-project sprint-task integrity |
 | V5 | Notifications |
 | V6 | Query indexes |
+| V7 | Task story points |
+| V8 | Build records |
+| V9 | Project repository URL |
+| V10 | Project DevOps assignments |
+| V11 | Project Tester assignments |
+| V12 | Test cases |
+| V13 | Test case links to tasks and developers |
+| V14 | Test executions and bug reports |
+| V15 | Repair test execution and bug report schema |
+| V16 | Test execution status constraint correction |
+| V17 | Project CI provisioning status |
 
 The configured Flyway history table and all migration DDL are scoped to `neuroforge_unified`. The configured location is `main/database/migrations` (resolved relative to the backend working directory by default). This explicit location replaces the legacy `classpath:db/migration` location, whose V1–V4 files are left untouched and will not be selected by this configuration.
 

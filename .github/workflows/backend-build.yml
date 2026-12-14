@@ -20,6 +20,7 @@ jobs:
   record-start:
     name: Register CI run in NeuroForge
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Register build start
         env:
@@ -40,6 +41,7 @@ jobs:
           fi
 
           curl --fail-with-body --silent --show-error \
+            --connect-timeout 10 --max-time 30 \
             --retry 3 --retry-all-errors --retry-delay 2 \
             -X POST "${WEBHOOK_URL%/}/start" \
             -H "Content-Type: application/json" \
@@ -58,8 +60,10 @@ jobs:
 
   backend:
     name: Backend - Java 21 / Maven
+    if: always()
     needs: record-start
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: main/backend
@@ -94,8 +98,10 @@ jobs:
 
   frontend:
     name: Frontend - Angular / Node.js
+    if: always()
     needs: record-start
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: main/frontend
@@ -117,14 +123,14 @@ jobs:
         run: npm run build
 
       - name: Run frontend unit tests
-        run: npm test -- --watch=false
+        run: npm test -- --watch=false 2>&1 | tee frontend-test-output.log
 
-      - name: Upload frontend test coverage
+      - name: Upload frontend test output
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: frontend-test-reports
-          path: main/frontend/coverage/
+          name: frontend-test-output
+          path: main/frontend/frontend-test-output.log
           if-no-files-found: ignore
           retention-days: 14
 
@@ -136,6 +142,7 @@ jobs:
       - backend
       - frontend
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Register final build status
         env:
@@ -164,6 +171,7 @@ jobs:
           fi
 
           curl --fail-with-body --silent --show-error \
+            --connect-timeout 10 --max-time 30 \
             --retry 3 --retry-all-errors --retry-delay 2 \
             -X POST "${WEBHOOK_URL%/}/complete" \
             -H "Content-Type: application/json" \

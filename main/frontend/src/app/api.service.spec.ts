@@ -81,4 +81,63 @@ describe('ApiService workspace endpoints', () => {
     api.taskHistory('task-1').subscribe();
     http.expectOne('https://neuro-forge-nexus.onrender.com/api/tasks/task-1/history').flush([]);
   });
+
+  it('uses the test case and execution API contracts', () => {
+    api.testCases('project-1').subscribe();
+    const casesRequest = http.expectOne((request) =>
+      request.url === 'https://neuro-forge-nexus.onrender.com/api/test-cases'
+      && request.params.get('projectId') === 'project-1',
+    );
+    expect(casesRequest.request.method).toBe('GET');
+    casesRequest.flush([]);
+
+    api.testExecutions('case-1').subscribe();
+    const historyRequest = http.expectOne((request) =>
+      request.url === 'https://neuro-forge-nexus.onrender.com/api/test-executions'
+      && request.params.get('testCaseId') === 'case-1',
+    );
+    expect(historyRequest.request.method).toBe('GET');
+    historyRequest.flush([]);
+
+    const execution = {
+      testCaseId: 'case-1',
+      status: 'FAIL',
+      actualResult: 'The submit button did not respond.',
+      notes: 'Reproduced in Chrome.',
+    };
+    api.createTestExecution(execution).subscribe();
+    const createRequest = http.expectOne('https://neuro-forge-nexus.onrender.com/api/test-executions');
+    expect(createRequest.request.method).toBe('POST');
+    expect(createRequest.request.body).toEqual(execution);
+    createRequest.flush({ id: 'execution-1', ...execution });
+  });
+
+  it('uses the bug report list, create, and status contracts', () => {
+    api.bugReports('project-1').subscribe();
+    const listRequest = http.expectOne((request) =>
+      request.url === 'https://neuro-forge-nexus.onrender.com/api/bug-reports'
+      && request.params.get('projectId') === 'project-1',
+    );
+    expect(listRequest.request.method).toBe('GET');
+    listRequest.flush([]);
+
+    const bug = {
+      testCaseId: 'case-1',
+      executionId: 'execution-1',
+      title: 'Submit action is unresponsive',
+      description: 'The form remains on screen after clicking Submit.',
+      severity: 'HIGH',
+    };
+    api.createBugReport(bug).subscribe();
+    const createRequest = http.expectOne('https://neuro-forge-nexus.onrender.com/api/bug-reports');
+    expect(createRequest.request.method).toBe('POST');
+    expect(createRequest.request.body).toEqual(bug);
+    createRequest.flush({ id: 'bug-1', ...bug });
+
+    api.updateBugReportStatus('bug-1', 'FIXED').subscribe();
+    const statusRequest = http.expectOne('https://neuro-forge-nexus.onrender.com/api/bug-reports/bug-1/status');
+    expect(statusRequest.request.method).toBe('PATCH');
+    expect(statusRequest.request.body).toEqual({ status: 'FIXED' });
+    statusRequest.flush({ id: 'bug-1', ...bug, status: 'FIXED' });
+  });
 });

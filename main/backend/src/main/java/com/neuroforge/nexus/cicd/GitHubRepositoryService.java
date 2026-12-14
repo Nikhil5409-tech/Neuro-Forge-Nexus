@@ -43,6 +43,7 @@ public class GitHubRepositoryService {
             jobs:
               build-and-report:
                 runs-on: ubuntu-latest
+                timeout-minutes: 30
                 steps:
                   - name: Report build started
                     id: report_start
@@ -70,6 +71,7 @@ public class GitHubRepositoryService {
                         --arg startedAt "$STARTED_AT" \\
                         '{workflowName:$workflowName,repository:$repository,branch:$branch,commitSha:$commitSha,runId:$runId,runAttempt:$runAttempt,triggerEvent:$triggerEvent,runUrl:$runUrl,startedAt:$startedAt}' > start.json
                       curl --fail-with-body --silent --show-error \\
+                        --connect-timeout 10 --max-time 30 \\
                         -X POST "https://neuro-forge-nexus.onrender.com/api/cicd/builds/start" \\
                         -H "Content-Type: application/json" \\
                         -H "X-CICD-SECRET: $CICD_SECRET" \\
@@ -78,53 +80,125 @@ public class GitHubRepositoryService {
                   - name: Checkout source
                     uses: actions/checkout@v4
 
-                  - name: Set up Java
-                    if: hashFiles('pom.xml') != ''
+                  - name: Detect supported project roots
+                    id: detect
+                    shell: bash
+                    run: |
+                      set -euo pipefail
+                      find_roots() {
+                        local filename="$1"
+                        local candidate
+                        local parent
+                        local covered
+                        local -a candidates=()
+                        local -a selected=()
+                        mapfile -t candidates < <(
+                          find . -maxdepth 8 -type f -name "$filename" \\
+                            -not -path './.git/*' -not -path '*/node_modules/*' \\
+                            -not -path '*/target/*' -printf '%h\\n' | sort -u
+                        )
+                        for candidate in "${candidates[@]}"; do
+                          covered=false
+                          for parent in "${selected[@]}"; do
+                            if [[ "$candidate" == "$parent/"* ]]; then
+                              covered=true
+                              break
+                            fi
+                          done
+                          if [ "$covered" = false ]; then
+                            selected+=("$candidate")
+                          fi
+                        done
+                        printf '%s\\n' "${selected[@]}"
+                      }
+                      JAVA_DIRS="$(find_roots pom.xml)"
+                      NODE_DIRS="$(find_roots package.json)"
+                      STATIC_DIRS="$(find_roots index.html)"
+                      {
+                        echo "java_dirs<<EOF"
+                        printf '%s\\n' "$JAVA_DIRS"
+                        echo "EOF"
+                        echo "node_dirs<<EOF"
+                        printf '%s\\n' "$NODE_DIRS"
+                        echo "EOF"
+                        echo "static_dirs<<EOF"
+                        printf '%s\\n' "$STATIC_DIRS"
+                        echo "EOF"
+                      } >> "$GITHUB_OUTPUT"
+                      if [ -z "$JAVA_DIRS" ] && [ -z "$NODE_DIRS" ] && [ -z "$STATIC_DIRS" ]; then
+                        echo "No supported Maven, Node, or static website project root was found."
+                        exit 1
+                      fi
+
+                  - name: Set up Java 21
+                    if: steps.detect.outputs.java_dirs != ''
                     uses: actions/setup-java@v4
                     with:
                       distribution: temurin
                       java-version: '21'
-                      cache: maven
 
                   - name: Set up Node.js
-                    if: hashFiles('package.json') != ''
+                    if: steps.detect.outputs.node_dirs != ''
                     uses: actions/setup-node@v4
                     with:
-                      node-version: '20'
-                      cache: npm
+                      node-version: '22'
 
-                  - name: Build and test Maven project
-                    if: hashFiles('pom.xml') != ''
-                    run: mvn --batch-mode --no-transfer-progress verify
-
-                  - name: Build and test Node project
-                    if: hashFiles('package.json') != ''
+                  - name: Build and test Maven projects
+                    if: steps.detect.outputs.java_dirs != ''
                     env:
+                      JAVA_DIRS: ${{ steps.detect.outputs.java_dirs }}
+                    shell: bash
+                    run: |
+                      set -euo pipefail
+                      while IFS= read -r project_dir; do
+                        [ -z "$project_dir" ] && continue
+                        echo "Building Maven project in $project_dir"
+                        (cd "$project_dir" && mvn --batch-mode --no-transfer-progress verify)
+                      done <<< "$JAVA_DIRS"
+
+                  - name: Build and test Node projects
+                    if: steps.detect.outputs.node_dirs != ''
+                    env:
+                      NODE_DIRS: ${{ steps.detect.outputs.node_dirs }}
                       CI: 'true'
+                    shell: bash
                     run: |
-                      if [ -f package-lock.json ]; then
-                        npm ci
-                      else
-                        npm install
-                      fi
-                      npm run build --if-present
-                      npm test --if-present
+                      set -euo pipefail
+                      while IFS= read -r project_dir; do
+                        [ -z "$project_dir" ] && continue
+                        echo "Building Node project in $project_dir"
+                        (
+                          cd "$project_dir"
+                          if [ -f package-lock.json ] || [ -f npm-shrinkwrap.json ]; then
+                            npm ci
+                          else
+                            npm install
+                          fi
+                          npm run build --if-present
+                          npm test --if-present
+                        )
+                      done <<< "$NODE_DIRS"
 
-                  - name: Validate static website
-                    if: hashFiles('pom.xml') == '' && hashFiles('package.json') == '' && hashFiles('index.html') != ''
+                  - name: Validate static websites
+                    if: steps.detect.outputs.static_dirs != ''
+                    env:
+                      STATIC_DIRS: ${{ steps.detect.outputs.static_dirs }}
+                    shell: bash
                     run: |
-                      test -s index.html
-                      if [ -f style.css ]; then test -s style.css; fi
-                      if [ -f script.js ]; then
-                        test -s script.js
-                        node --check script.js
-                      fi
-
-                  - name: Reject unsupported repository layout
-                    if: hashFiles('pom.xml') == '' && hashFiles('package.json') == '' && hashFiles('index.html') == ''
-                    run: |
-                      echo "No supported root project descriptor found (pom.xml, package.json, or index.html)."
-                      exit 1
+                      set -euo pipefail
+                      while IFS= read -r project_dir; do
+                        [ -z "$project_dir" ] && continue
+                        echo "Validating static website in $project_dir"
+                        (
+                          cd "$project_dir"
+                          test -s index.html
+                          if [ -f style.css ]; then test -s style.css; fi
+                          if [ -f script.js ]; then
+                            test -s script.js
+                            node --check script.js
+                          fi
+                        )
+                      done <<< "$STATIC_DIRS"
 
                   - name: Report build completion
                     if: always() && steps.report_start.outcome == 'success'
@@ -156,6 +230,7 @@ public class GitHubRepositoryService {
                         --arg errorSummary "$ERROR_SUMMARY" \\
                         '{repository:$repository,runId:$runId,runAttempt:$runAttempt,status:$status,completedAt:$completedAt,errorSummary:$errorSummary}' > complete.json
                       curl --fail-with-body --silent --show-error \\
+                        --connect-timeout 10 --max-time 30 \\
                         -X POST "https://neuro-forge-nexus.onrender.com/api/cicd/builds/complete" \\
                         -H "Content-Type: application/json" \\
                         -H "X-CICD-SECRET: $CICD_SECRET" \\
