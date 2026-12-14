@@ -93,7 +93,7 @@ public class GitHubRepositoryService {
                         local -a candidates=()
                         local -a selected=()
                         mapfile -t candidates < <(
-                          find . -maxdepth 5 -type f -name "$filename" \\
+                          find . -maxdepth 8 -type f -name "$filename" \\
                             -not -path './.git/*' -not -path '*/node_modules/*' \\
                             -not -path '*/target/*' -printf '%h\\n' | sort -u
                         )
