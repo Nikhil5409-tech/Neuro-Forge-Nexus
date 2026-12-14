@@ -43,6 +43,8 @@ The single canonical GitHub Actions workflow is `.github/workflows/backend-build
 
 The separate frontend-only workflow is intentionally not used; keeping one pipeline avoids duplicate frontend builds/tests for the same push.
 
+The project-level CI workflow provisioned into linked repositories discovers Maven, Node and static-site roots below the repository root. It builds each outermost project root, so repositories that keep their backend and frontend in folders such as `backend/` and `frontend/` are supported without running the same nested Maven/npm workspace repeatedly. Webhook requests use bounded connection and total timeouts so an unavailable backend cannot hold a hosted job indefinitely.
+
 ### Build-history synchronization settings
 
 For GitHub-hosted runners to persist run status in the application, configure:
