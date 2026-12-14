@@ -166,23 +166,30 @@
 
         @if (activeView === 'Build status' && (currentUser?.role === 'ADMIN' || currentUser?.role === 'DEVOPS_ENGINEER')) {
           <section class="page-heading">
-            <div><div class="section-kicker">CONTINUOUS INTEGRATION</div><h1>My project pipelines</h1><p>Live build history for projects assigned to you. Each project is matched to its configured GitHub repository.</p></div>
+            <div><div class="section-kicker">CONTINUOUS INTEGRATION</div><h1>Project pipeline</h1><p>Select a project to view only its pipeline and build history.</p></div>
             <button class="button button-secondary" (click)="refreshBuilds()">Refresh builds</button>
           </section>
-          @if (builds.length) {
+          <section class="panel full-panel">
+            <div class="panel-heading"><div><h2>Select project</h2><p>Choose one of your assigned projects with a configured GitHub repository.</p></div>
+              <select class="compact-select" aria-label="Select project pipeline" [ngModel]="selectedBuildProjectId" (ngModelChange)="onBuildProjectChange($event)">
+                <option value="">Select a project</option>
+                @for (group of projectBuildGroups; track group.project.id) { <option [value]="group.project.id">{{ group.project.name }}</option> }
+              </select>
+            </div>
+          </section>
+          @if (selectedProjectBuildGroup; as group) {
+          @if (selectedProjectBuilds.length) {
             <section class="build-insights" aria-label="Build analytics">
-              <article class="build-insight-card"><span>Total runs</span><strong>{{ builds.length }}</strong><small>Recorded pipeline executions</small></article>
+              <article class="build-insight-card"><span>Total runs</span><strong>{{ selectedProjectBuilds.length }}</strong><small>Recorded pipeline executions</small></article>
               <article class="build-insight-card"><span>Successful</span><strong>{{ buildSuccessCount }}</strong><div class="build-meter"><span class="build-meter-success" [style.width.%]="buildSuccessRate"></span></div><small>{{ buildSuccessRate }}% of recorded runs</small></article>
               <article class="build-insight-card"><span>Failed</span><strong>{{ buildFailureCount }}</strong><div class="build-meter"><span class="build-meter-failure" [style.width.%]="buildFailureRate"></span></div><small>{{ buildFailureRate }}% of recorded runs</small></article>
               <article class="build-insight-card"><span>Running / Cancelled</span><strong>{{ buildRunningCount + buildCancelledCount }}</strong><div class="build-meter"><span class="build-meter-running" [style.width.%]="buildRunningRate"></span></div><small>{{ buildRunningCount }} running · {{ buildCancelledCount }} cancelled</small></article>
             </section>
           }
           <section class="panel full-panel">
-            <div class="panel-heading"><div><h2>Project CI/CD overview</h2><p>{{ projectBuildGroups.length }} projects with a GitHub repository · {{ builds.length }} recorded build runs</p></div></div>
+            <div class="panel-heading"><div><h2>{{ group.project.name }} pipeline</h2><p>{{ selectedProjectBuilds.length }} recorded build runs for this project</p></div></div>
             @if (buildLoadError) { <div class="inline-empty">{{ buildLoadError }}</div> }
-            @if (projectBuildGroups.length) {
-              <div class="project-card-list">
-                @for (group of projectBuildGroups; track group.project.id) {
+            <div class="project-card-list">
                   <article class="project-card">
                     <div class="project-card-top">
                       <div>
@@ -233,12 +240,11 @@
                       </div>
                     } @else { <p class="inline-empty">No build has been received yet. After CI setup is configured, a push, pull request or manual workflow run will start this project's pipeline.</p> }
                   </article>
-                }
-              </div>
-            } @else if (!buildLoadError) {
-              <div class="inline-empty">No assigned project currently has a GitHub repository URL configured. Ask the project manager or administrator to connect the project's repository.</div>
-            }
+            </div>
           </section>
+          } @else if (!buildLoadError) {
+            <section class="panel full-panel"><div class="empty-state"><strong>No project selected</strong><p>Select a project with a configured GitHub repository to view its pipeline.</p></div></section>
+          }
         }
 
         @if (activeView === 'Projects') {

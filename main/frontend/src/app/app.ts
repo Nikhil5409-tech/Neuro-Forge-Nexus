@@ -82,6 +82,7 @@ export class App implements OnInit {
   bugReports: BugReport[] = [];
   builds: BuildRecord[] = [];
   buildLoadError = '';
+  selectedBuildProjectId = '';
   selectedBugProjectId = '';
   selectedTestCaseProjectId = '';
   showTestCaseForm = false;
@@ -203,32 +204,40 @@ export class App implements OnInit {
     return this.unreadProjectCount;
   }
 
+  get selectedProjectBuildGroup(): { project: WorkspaceProject; builds: BuildRecord[]; latest: BuildRecord | null } | undefined {
+    return this.projectBuildGroups.find((group) => group.project.id === this.selectedBuildProjectId);
+  }
+
+  get selectedProjectBuilds(): BuildRecord[] {
+    return this.selectedProjectBuildGroup?.builds ?? [];
+  }
+
   get buildSuccessCount(): number {
-    return this.builds.filter((build) => build.status === 'SUCCESS').length;
+    return this.selectedProjectBuilds.filter((build) => build.status === 'SUCCESS').length;
   }
 
   get buildFailureCount(): number {
-    return this.builds.filter((build) => build.status === 'FAILURE').length;
+    return this.selectedProjectBuilds.filter((build) => build.status === 'FAILURE').length;
   }
 
   get buildRunningCount(): number {
-    return this.builds.filter((build) => build.status === 'RUNNING').length;
+    return this.selectedProjectBuilds.filter((build) => build.status === 'RUNNING').length;
   }
 
   get buildCancelledCount(): number {
-    return this.builds.filter((build) => build.status === 'CANCELLED').length;
+    return this.selectedProjectBuilds.filter((build) => build.status === 'CANCELLED').length;
   }
 
   get buildSuccessRate(): number {
-    return this.builds.length ? Math.round((this.buildSuccessCount / this.builds.length) * 100) : 0;
+    return this.selectedProjectBuilds.length ? Math.round((this.buildSuccessCount / this.selectedProjectBuilds.length) * 100) : 0;
   }
 
   get buildFailureRate(): number {
-    return this.builds.length ? Math.round((this.buildFailureCount / this.builds.length) * 100) : 0;
+    return this.selectedProjectBuilds.length ? Math.round((this.buildFailureCount / this.selectedProjectBuilds.length) * 100) : 0;
   }
 
   get buildRunningRate(): number {
-    return this.builds.length ? Math.round((this.buildRunningCount / this.builds.length) * 100) : 0;
+    return this.selectedProjectBuilds.length ? Math.round((this.buildRunningCount / this.selectedProjectBuilds.length) * 100) : 0;
   }
 
   get selectedTaskProject(): WorkspaceProject | undefined {
@@ -434,6 +443,10 @@ export class App implements OnInit {
     this.loadBuilds();
   }
 
+  onBuildProjectChange(projectId: string): void {
+    this.selectedBuildProjectId = projectId;
+  }
+
   retryCiProvisioning(project: WorkspaceProject): void {
     if (!this.isAdmin || !project.repositoryUrl) return;
     this.api.retryProjectCiProvisioning(project.id).subscribe({
@@ -475,6 +488,10 @@ export class App implements OnInit {
     this.api.builds().subscribe({
       next: (builds) => {
         this.builds = builds;
+        const availableProjectIds = this.projectBuildGroups.map((group) => group.project.id);
+        if (!availableProjectIds.includes(this.selectedBuildProjectId)) {
+          this.selectedBuildProjectId = availableProjectIds[0] ?? '';
+        }
         this.changeDetector.markForCheck();
       },
       error: (error: unknown) => {
