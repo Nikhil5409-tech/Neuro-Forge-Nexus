@@ -201,7 +201,7 @@ public class GitHubRepositoryService {
                       done <<< "$STATIC_DIRS"
 
                   - name: SonarQube code quality analysis
-                    if: ${{ env.SONAR_HOST_URL != '' && env.SONAR_TOKEN != '' }}
+                    if: ${{ vars.SONAR_ENABLED == 'true' }}
                     uses: SonarSource/sonarqube-scan-action@v5
                     env:
                       SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
