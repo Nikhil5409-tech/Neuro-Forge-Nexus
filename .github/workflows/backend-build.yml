@@ -59,6 +59,7 @@ jobs:
 
   backend:
     name: Backend - Java 21 / Maven
+    if: always()
     needs: record-start
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -96,6 +97,7 @@ jobs:
 
   frontend:
     name: Frontend - Angular / Node.js
+    if: always()
     needs: record-start
     runs-on: ubuntu-latest
     timeout-minutes: 20
