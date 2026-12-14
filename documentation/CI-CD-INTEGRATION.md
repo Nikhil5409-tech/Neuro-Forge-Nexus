@@ -22,6 +22,17 @@ The managed workflow currently recognizes these root-level project types:
 
 Repositories with none of these root-level project descriptors fail validation. Projects with build files in a nested subdirectory need a workflow tailored to that repository layout.
 
+## SonarQube code quality analysis
+
+The managed workflow includes an optional SonarQube scan after the build and test steps. It runs only when both repository Actions secrets are configured:
+
+- `SONAR_HOST_URL`: base URL of your reachable SonarQube server.
+- `SONAR_TOKEN`: analysis token generated for the SonarQube project.
+
+Add these under the GitHub repository's **Settings → Secrets and variables → Actions → New repository secret**. Do not put tokens in the workflow file or backend environment. The workflow uses a stable project key derived from the GitHub repository ID and waits for the Quality Gate result. A failed scan or Quality Gate fails the CI run. If the secrets are absent, the scan is skipped and existing build/test behavior is unchanged.
+
+This integration adds the scan to newly provisioned or subsequently re-provisioned project workflows. Existing repositories must be re-provisioned through the Admin-only CI provisioning action after configuring the SonarQube secrets in that repository. SonarQube server setup and licensing/edition capabilities are managed separately; the scan requires a reachable server and valid token.
+
 ## Required backend configuration
 
 The hosted backend must have these environment variables configured:
