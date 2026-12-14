@@ -249,6 +249,47 @@
           }
         }
 
+        @if (activeView === 'Code quality') {
+          <section class="page-heading">
+            <div><div class="section-kicker">CONTINUOUS QUALITY</div><h1>Code quality</h1><p>SonarCloud analysis for the projects assigned to your account.</p></div>
+            <button class="button button-secondary" type="button" [disabled]="sonarQualityLoading" (click)="refreshSonarQuality()">{{ sonarQualityLoading ? 'Refreshing…' : 'Refresh metrics' }}</button>
+          </section>
+          @if (sonarQualityLoadError) { <div class="alert error-alert page-alert" role="alert">{{ sonarQualityLoadError }}</div> }
+          <section class="panel full-panel">
+            <div class="panel-heading"><div><h2>Project quality report</h2><p>Only projects you are authorized to access are returned by the backend.</p></div>
+              <select class="compact-select" aria-label="Select project code quality report" [ngModel]="selectedQualityProjectId" (ngModelChange)="onQualityProjectChange($event)">
+                <option value="">Select a project</option>
+                @for (quality of sonarQualityProjects; track quality.projectId) { <option [value]="quality.projectId">{{ quality.projectName }}</option> }
+              </select>
+            </div>
+            @if (sonarQualityLoading && !sonarQualityProjects.length) {
+              <div class="empty-state"><strong>Loading SonarCloud metrics…</strong><p>Fetching the latest available analysis for your projects.</p></div>
+            } @else if (selectedSonarQuality; as quality) {
+              <div class="quality-project-heading">
+                <div><h3>{{ quality.projectName }}</h3><p>{{ quality.repositoryUrl || 'No GitHub repository linked' }}</p></div>
+                @if (quality.available) {
+                  <span class="status-pill" [class.status-approved]="quality.qualityGate === 'OK'" [class.status-rejected]="quality.qualityGate === 'ERROR'">{{ quality.qualityGate || 'ANALYZED' }}</span>
+                } @else { <span class="status-pill status-pending">{{ quality.connected ? 'NOT AVAILABLE' : 'NOT CONNECTED' }}</span> }
+              </div>
+              @if (!quality.available) {
+                <div class="quality-setup-note" role="status">{{ quality.message }}</div>
+              } @else {
+                <div class="quality-metric-grid" aria-label="SonarCloud quality metrics">
+                  <article class="quality-metric-card"><span>Bugs</span><strong>{{ quality.bugs ?? '—' }}</strong><small>Reliability issues</small></article>
+                  <article class="quality-metric-card"><span>Vulnerabilities</span><strong>{{ quality.vulnerabilities ?? '—' }}</strong><small>Security issues</small></article>
+                  <article class="quality-metric-card"><span>Code smells</span><strong>{{ quality.codeSmells ?? '—' }}</strong><small>Maintainability issues</small></article>
+                  <article class="quality-metric-card"><span>Coverage</span><strong>{{ quality.coverage === null ? '—' : quality.coverage + '%' }}</strong><small>Test coverage</small></article>
+                  <article class="quality-metric-card"><span>Duplications</span><strong>{{ quality.duplicatedLinesDensity === null ? '—' : quality.duplicatedLinesDensity + '%' }}</strong><small>Duplicated lines</small></article>
+                  <article class="quality-metric-card"><span>Lines of code</span><strong>{{ quality.linesOfCode ?? '—' }}</strong><small>Analyzed source size</small></article>
+                </div>
+                <div class="quality-analysis-footer"><span>Last analysis</span><strong>{{ quality.lastAnalysisDate ? dateLabel(quality.lastAnalysisDate) : 'Not provided by SonarCloud' }}</strong><a class="repository-link" [href]="'https://sonarcloud.io/project/overview?id=' + quality.projectKey" target="_blank" rel="noopener noreferrer">↗ Open SonarCloud project</a></div>
+              }
+            } @else if (!sonarQualityLoading) {
+              <div class="empty-state"><strong>No projects available</strong><p>Projects assigned to you and linked to a GitHub repository will appear here.</p></div>
+            }
+          </section>
+        }
+
         @if (activeView === 'Projects') {
           <section class="page-heading"><div><div class="section-kicker">DELIVERY AT A GLANCE</div><h1>Projects</h1><p>Keep every initiative moving in the right direction.</p></div>@if (canCreateProject) { <button class="button button-primary" (click)="openProjectForm()">＋ <span>New project</span></button> }</section>
           <section class="panel full-panel"><div class="panel-heading"><div><h2>All projects</h2><p>{{ projects.length }} projects in your workspace</p></div><input class="search-input" type="search" placeholder="⌕  Search projects" [(ngModel)]="projectQuery" /></div>
