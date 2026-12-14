@@ -16,7 +16,7 @@ import java.util.regex.Pattern;
 @Service
 public class SonarCloudQualityService {
     private static final String METRICS =
-            "alert_status,bugs,vulnerabilities,code_smells,coverage,duplicated_lines_density,ncloc";
+            "bugs,vulnerabilities,code_smells,coverage,duplicated_lines_density,ncloc";
     private static final Pattern GITHUB_REPOSITORY =
             Pattern.compile("(?i)(?:github\\.com[:/])([^/]+)/([^/]+?)(?:\\.git)?/?$");
 
@@ -69,18 +69,41 @@ public class SonarCloudQualityService {
                         "SonarCloud did not return this project. Check that the project key matches the repository's SonarCloud project.");
             }
 
+            JsonNode gateResponse = sonarClient.get()
+                    .uri(uriBuilder -> uriBuilder
+                            .path("/qualitygates/project_status")
+                            .queryParam("projectKey", projectKey)
+                            .build())
+                    .headers(headers -> headers.setBasicAuth(token, ""))
+                    .retrieve()
+                    .body(JsonNode.class);
+            String qualityGate = gateResponse == null ? null
+                    : gateResponse.path("projectStatus").path("status").asText(null);
+
+            JsonNode analysisResponse = sonarClient.get()
+                    .uri(uriBuilder -> uriBuilder
+                            .path("/project_analyses/search")
+                            .queryParam("project", projectKey)
+                            .queryParam("ps", 1)
+                            .build())
+                    .headers(headers -> headers.setBasicAuth(token, ""))
+                    .retrieve()
+                    .body(JsonNode.class);
+            JsonNode analyses = analysisResponse == null ? null : analysisResponse.path("analyses");
+            String lastAnalysisDate = analyses != null && analyses.isArray() && !analyses.isEmpty()
+                    ? analyses.get(0).path("date").asText(null) : null;
+
             return new SonarQualityProjectResponse(
                     project.id(), project.name(), project.repositoryUrl(), projectKey,
                     true, true, null,
-                    textMetric(component, "alert_status"),
+                    qualityGate,
                     longMetric(component, "bugs"),
                     longMetric(component, "vulnerabilities"),
                     longMetric(component, "code_smells"),
                     doubleMetric(component, "coverage"),
                     doubleMetric(component, "duplicated_lines_density"),
                     longMetric(component, "ncloc"),
-                    component.path("analysisDate").isMissingNode()
-                            ? null : component.path("analysisDate").asText(null)
+                    lastAnalysisDate
             );
         } catch (RestClientException exception) {
             return unavailable(project, projectKey, true,
