@@ -299,7 +299,7 @@ export class App implements OnInit {
       case 'PROJECT_MANAGER': return 'A little clarity for everything you’re coordinating.';
       case 'DEVELOPER': return 'Your assignments and team updates, all in one place.';
       case 'TESTER': return 'Your workspace is ready. Testing tools are on the roadmap.';
-      case 'DEVOPS_ENGINEER': return 'Your workspace is ready. Delivery integrations are on the roadmap.';
+      case 'DEVOPS_ENGINEER': return 'Track builds, follow project delivery workflows and monitor the health of your assigned repositories.';
       default: return 'A calm, connected view of your work.';
     }
   }
