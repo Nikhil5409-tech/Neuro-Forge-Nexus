@@ -199,6 +199,38 @@ export class App implements OnInit {
     return this.notifications.filter((item) => !item.read && item.taskId != null).length;
   }
 
+  get unreadTeamCount(): number {
+    return this.unreadProjectCount;
+  }
+
+  get buildSuccessCount(): number {
+    return this.builds.filter((build) => build.status === 'SUCCESS').length;
+  }
+
+  get buildFailureCount(): number {
+    return this.builds.filter((build) => build.status === 'FAILURE').length;
+  }
+
+  get buildRunningCount(): number {
+    return this.builds.filter((build) => build.status === 'RUNNING').length;
+  }
+
+  get buildCancelledCount(): number {
+    return this.builds.filter((build) => build.status === 'CANCELLED').length;
+  }
+
+  get buildSuccessRate(): number {
+    return this.builds.length ? Math.round((this.buildSuccessCount / this.builds.length) * 100) : 0;
+  }
+
+  get buildFailureRate(): number {
+    return this.builds.length ? Math.round((this.buildFailureCount / this.builds.length) * 100) : 0;
+  }
+
+  get buildRunningRate(): number {
+    return this.builds.length ? Math.round((this.buildRunningCount / this.builds.length) * 100) : 0;
+  }
+
   get selectedTaskProject(): WorkspaceProject | undefined {
     return this.projects.find((project) => project.id === this.taskData.projectId);
   }
@@ -376,6 +408,7 @@ export class App implements OnInit {
       if (this.selectedTestCaseProjectId) this.loadTestCases(this.selectedTestCaseProjectId);
     }
     if (view === 'Build status') this.loadBuilds();
+    if (view === 'Team') this.loadTeamAssignments();
     if (view === 'Bug reports') {
       if (!this.selectedBugProjectId || !this.projects.some((project) => project.id === this.selectedBugProjectId)) this.selectedBugProjectId = this.projects[0]?.id ?? '';
       if (this.selectedBugProjectId) this.loadBugReports(this.selectedBugProjectId);
@@ -743,6 +776,15 @@ export class App implements OnInit {
   deleteProject(project: WorkspaceProject): void {
     if (this.canDeleteProject(project) && window.confirm(`Delete “${project.name}”? This action cannot be undone.`)) {
       this.perform(this.api.deleteProject(project.id), 'Project deleted.');
+    }
+  }
+
+  private loadTeamAssignments(): void {
+    if (this.isManager) this.loadProjectTeamDirectories();
+    for (const project of this.projects) {
+      this.loadProjectMembers(project.id);
+      this.loadProjectDevOpsAssignments(project.id);
+      this.loadProjectTesterAssignments(project.id);
     }
   }
 
