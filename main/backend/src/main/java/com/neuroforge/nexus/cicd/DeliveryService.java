@@ -52,7 +52,7 @@ public class DeliveryService {
     @Transactional
     public DeliveryRecord recordDeployment(DeploymentReport report) {
         var project=projectForRepository(report.repository());
-        return records.save(new DeliveryRecord(DeliveryRecord.Kind.DEPLOYMENT, report.status(), project.id(),
+        return records.save(new DeliveryRecord(DeliveryRecord.Kind.DEPLOYMENT, report.status(), project.getId(),
             report.repository(), report.runId(), null, report.version(), report.environment(),
             report.commitSha(), null, null, report.message(), report.completedAt()));
     }
