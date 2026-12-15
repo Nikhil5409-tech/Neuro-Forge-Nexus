@@ -157,8 +157,11 @@ public class SecurityConfiguration {
                         .requestMatchers(HttpMethod.GET, "/api/cicd/delivery/**")
                         .hasAnyRole("ADMIN", "PROJECT_MANAGER", "DEVELOPER", "TESTER", "DEVOPS_ENGINEER")
 
-                        .requestMatchers(HttpMethod.POST, "/api/cicd/delivery/releases/**")
+                        .requestMatchers(HttpMethod.POST, "/api/cicd/delivery/releases")
                         .hasAnyRole("ADMIN", "DEVOPS_ENGINEER")
+
+                        .requestMatchers(HttpMethod.POST, "/api/cicd/delivery/releases/*/rollback")
+                        .hasAnyRole("DEVELOPER", "DEVOPS_ENGINEER")
 
                         .requestMatchers(HttpMethod.POST, "/api/cicd/delivery/projects/*/deploy")
                         .hasAnyRole("ADMIN", "DEVOPS_ENGINEER")
