@@ -160,6 +160,9 @@ public class SecurityConfiguration {
                         .requestMatchers(HttpMethod.POST, "/api/cicd/delivery/releases/**")
                         .hasAnyRole("ADMIN", "DEVOPS_ENGINEER")
 
+                        .requestMatchers(HttpMethod.POST, "/api/cicd/delivery/projects/*/deploy")
+                        .hasAnyRole("ADMIN", "DEVOPS_ENGINEER")
+
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/api/cicd/github/verify",
