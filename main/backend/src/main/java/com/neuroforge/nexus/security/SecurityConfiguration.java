@@ -150,6 +150,16 @@ public class SecurityConfiguration {
                         .requestMatchers(HttpMethod.GET, "/api/cicd/builds/**")
                         .hasAnyRole("ADMIN", "DEVOPS_ENGINEER")
 
+                        // Delivery telemetry is posted only by managed workflows using the repository secret.
+                        .requestMatchers(HttpMethod.POST, "/api/cicd/delivery/stages", "/api/cicd/delivery/deployments")
+                        .permitAll()
+
+                        .requestMatchers(HttpMethod.GET, "/api/cicd/delivery/**")
+                        .hasAnyRole("ADMIN", "PROJECT_MANAGER", "DEVELOPER", "TESTER", "DEVOPS_ENGINEER")
+
+                        .requestMatchers(HttpMethod.POST, "/api/cicd/delivery/releases/**")
+                        .hasAnyRole("ADMIN", "DEVOPS_ENGINEER")
+
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/api/cicd/github/verify",
