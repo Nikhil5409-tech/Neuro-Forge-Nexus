@@ -216,6 +216,39 @@ public class GitHubRepositoryService {
                         -Dsonar.exclusions=**/.git/**,**/node_modules/**,**/target/**,**/dist/**
                         -Dsonar.qualitygate.wait=true
 
+                  - name: Build Docker image when a Dockerfile exists
+                    id: docker_build
+                    if: always()
+                    shell: bash
+                    run: |
+                      set -euo pipefail
+                      DOCKERFILE="$(find . -maxdepth 8 -type f -name Dockerfile -not -path './.git/*' -not -path '*/node_modules/*' | sort | head -n 1)"
+                      if [ -z "$DOCKERFILE" ]; then
+                        echo "stage_status=SKIPPED" >> "$GITHUB_OUTPUT"
+                        echo "No Dockerfile found; Docker build stage skipped."
+                        exit 0
+                      fi
+                      CONTEXT="$(dirname "$DOCKERFILE")"
+                      docker build --pull -t "neuroforge-ci:$GITHUB_SHA" -f "$DOCKERFILE" "$CONTEXT"
+                      echo "stage_status=SUCCESS" >> "$GITHUB_OUTPUT"
+
+                  - name: Report Docker stage to NeuroForge Nexus
+                    if: always() && steps.report_start.outcome == 'success'
+                    env:
+                      CICD_SECRET: ${{ secrets.NEUROFORGE_CICD_SECRET }}
+                      REPOSITORY: ${{ github.repository }}
+                      RUN_ID: ${{ github.run_id }}
+                      COMMIT_SHA: ${{ github.sha }}
+                      DOCKER_OUTCOME: ${{ steps.docker_build.outcome }}
+                      DOCKER_STATUS: ${{ steps.docker_build.outputs.stage_status }}
+                    run: |
+                      STAGE_STATUS="$DOCKER_STATUS"
+                      if [ "$DOCKER_OUTCOME" = "failure" ]; then STAGE_STATUS="FAILURE"; fi
+                      if [ -z "$STAGE_STATUS" ]; then STAGE_STATUS="SKIPPED"; fi
+                      COMPLETED_AT="$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
+                      jq -n --arg repository "$REPOSITORY" --argjson runId "$RUN_ID" --arg commitSha "$COMMIT_SHA" --arg stageName "Docker" --arg status "$STAGE_STATUS" --arg completedAt "$COMPLETED_AT" '{repository:$repository,runId:$runId,commitSha:$commitSha,stageName:$stageName,status:$status,message:"Docker image build stage",completedAt:$completedAt}' > stage.json
+                      curl --fail-with-body --silent --show-error --connect-timeout 10 --max-time 30 -X POST "https://neuro-forge-nexus.onrender.com/api/cicd/delivery/stages" -H "Content-Type: application/json" -H "X-CICD-SECRET: $CICD_SECRET" --data-binary @stage.json
+
                   - name: Report build completion
                     if: always() && steps.report_start.outcome == 'success'
                     env:
