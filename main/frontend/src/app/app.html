@@ -306,7 +306,7 @@
             @if (isDeliveryOperator) {
               <div class="delivery-release-form">
                 <h3>Deploy to Render</h3>
-                <p>Deploys the latest successful CI commit to the Render service mapped to this project.</p>
+                <p>Deploys the latest successful CI commit to the Render service mapped to this project. Turn off Render Auto-Deploy for that service to prevent a new push from overriding a rollback.</p>
                 <button class="button button-primary button-small" type="button" [disabled]="!selectedBuildProjectId || deliveryLoading" (click)="deploySelectedProject()">Deploy latest successful build</button>
               </div>
               <div class="delivery-release-form">
