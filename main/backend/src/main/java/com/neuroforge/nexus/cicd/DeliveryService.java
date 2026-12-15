@@ -89,7 +89,7 @@ public class DeliveryService {
     private static DeliveryRecord.Status mapRenderStatus(String status) {
         return switch (status.toLowerCase(Locale.ROOT)) {
             case "live" -> DeliveryRecord.Status.SUCCESS;
-            case "build_failed", "update_failed", "pre_deploy_failed", "canceled" -> DeliveryRecord.Status.FAILURE;
+            case "build_failed", "update_failed", "pre_deploy_failed", "canceled" -> DeliveryRecord.Status.FAILURE,
             case "deactivated" -> DeliveryRecord.Status.SKIPPED;
             case "created", "queued" -> DeliveryRecord.Status.PENDING;
             default -> DeliveryRecord.Status.RUNNING;
