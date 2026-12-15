@@ -8,6 +8,7 @@ public interface DeliveryRecordRepository extends JpaRepository<DeliveryRecord, 
     List<DeliveryRecord> findAllByOrderByCreatedAtDesc();
     List<DeliveryRecord> findByProjectIdInOrderByCreatedAtDesc(List<UUID> projectIds);
     List<DeliveryRecord> findByProjectIdAndKindOrderByCreatedAtDesc(UUID projectId, DeliveryRecord.Kind kind);
+    List<DeliveryRecord> findByProjectIdOrderByCreatedAtDesc(UUID projectId);
     boolean existsByRepositoryAndRunIdAndKindAndStageName(String repository, Long runId,
         DeliveryRecord.Kind kind, String stageName);
 }
