@@ -328,7 +328,7 @@
                   <article class="project-card"><div class="project-card-top"><div><div class="project-card-title"><h3>{{ record.version || 'Unversioned deployment' }}</h3><span class="status-pill" [class.status-approved]="record.status === 'SUCCESS'" [class.status-rejected]="record.status === 'FAILURE'" [class.status-pending]="record.status === 'RUNNING' || record.status === 'PENDING'">{{ record.status }}</span></div><p>{{ record.environment || 'Environment not specified' }} · {{ record.repository }}</p><small>Commit {{ record.sourceCommit?.slice(0, 7) || '—' }} · Run #{{ record.runId ?? '—' }} · Render {{ record.renderDeployId || 'not linked' }}</small></div><div class="project-meta"><span>Started</span><strong>{{ dateLabel(record.createdAt) }}</strong><span>Completed</span><strong>{{ record.completedAt ? dateLabel(record.completedAt) : '—' }}</strong></div></div>@if (record.message) { <p>{{ record.message }}</p> }</article>
                 }
               </div>
-            } @else { <div class="empty-state"><strong>No deployment records yet</strong><p>When a configured deployment workflow reports its result, it will appear here. Build success alone is not a deployment.</p></div> }
+            } @else { <div class="empty-state"><strong>No deployment records yet</strong><p>Use Deploy to Render above after a successful CI build. Render deployment status will appear here automatically.</p></div> }
           </section>
           <section class="panel full-panel">
             <div class="panel-heading"><div><h2>Pipeline stages</h2><p>Docker build stage events reported by the managed GitHub Actions workflow.</p></div></div>
@@ -343,7 +343,7 @@
             @if (projectReleases.length) {
               <div class="project-card-list">@for (release of projectReleases; track release.id) {
                 <article class="project-card"><div class="project-card-top"><div><div class="project-card-title"><h3>{{ release.version }}</h3><span class="status-pill status-approved">RELEASED</span></div><p>{{ release.releaseNotes || 'No release notes provided.' }}</p><small>Source commit {{ release.sourceCommit?.slice(0, 7) || '—' }}</small></div><div class="project-meta"><span>Released</span><strong>{{ dateLabel(release.createdAt) }}</strong></div></div>
-                  @if (isDeliveryOperator) { <button class="button button-secondary button-small" type="button" (click)="requestDeliveryRollback(release)">Request rollback</button> }
+                  @if (isDeliveryOperator) { <button class="button button-secondary button-small" type="button" (click)="requestDeliveryRollback(release)">Rollback on Render</button> }
                 </article>
               }</div>
             } @else { <div class="empty-state"><strong>No releases recorded</strong><p>After a successful deployment, Admin or DevOps can record the release version and notes.</p></div> }
