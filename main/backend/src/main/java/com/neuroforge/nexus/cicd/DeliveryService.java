@@ -28,7 +28,7 @@ public class DeliveryService {
         this.currentUser=currentUser; this.builds=builds; this.render=render;
     }
 
-    @Transactional(readOnly=true)
+    @Transactional
     public List<DeliveryRecord> list(UUID projectId) {
         List<UUID> visible=projects.visibleProjects().stream().map(ProjectResponse::id).toList();
         if (projectId != null && !visible.contains(projectId))
@@ -69,7 +69,7 @@ public class DeliveryService {
 
     private void syncPendingDeployments(List<DeliveryRecord> items) {
         for (DeliveryRecord record : items) {
-            if (record.getKind()!=DeliveryRecord.Kind.DEPLOYMENT || record.getRenderDeployId()==null
+            if ((record.getKind()!=DeliveryRecord.Kind.DEPLOYMENT && record.getKind()!=DeliveryRecord.Kind.ROLLBACK) || record.getRenderDeployId()==null
                     || (record.getStatus()!=DeliveryRecord.Status.PENDING && record.getStatus()!=DeliveryRecord.Status.RUNNING)) continue;
             try {
                 String serviceId=render.serviceIdFor(record.getRepository());
@@ -133,7 +133,7 @@ public class DeliveryService {
             .findFirst().orElseThrow(()->new EntityNotFoundException("Project not found."));
         DeliveryRecord deployment=records.findByProjectIdAndKindOrderByCreatedAtDesc(project.id(), DeliveryRecord.Kind.DEPLOYMENT)
             .stream().filter(r->r.getStatus()==DeliveryRecord.Status.SUCCESS)
-            .filter(r->request.version().equals(r.getVersion())).findFirst()
+            .findFirst()
             .orElseThrow(()->new IllegalStateException("A successful deployment of this version is required before release."));
         return records.save(new DeliveryRecord(DeliveryRecord.Kind.RELEASE, DeliveryRecord.Status.SUCCESS,
             project.id(), deployment.getRepository(), deployment.getRunId(), null, request.version(),
