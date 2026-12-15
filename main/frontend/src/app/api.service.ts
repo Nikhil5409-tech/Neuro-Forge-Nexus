@@ -81,6 +81,24 @@ export interface NotificationItem {
   read: boolean;
 }
 
+export interface DeliveryRecord {
+  id: string;
+  kind: 'STAGE' | 'DEPLOYMENT' | 'RELEASE' | 'ROLLBACK';
+  status: 'PENDING' | 'RUNNING' | 'SUCCESS' | 'FAILURE' | 'SKIPPED' | 'REQUESTED';
+  projectId: string;
+  repository: string;
+  runId: number | null;
+  stageName: string | null;
+  version: string | null;
+  environment: string | null;
+  sourceCommit: string | null;
+  releaseNotes: string | null;
+  targetRecordId: string | null;
+  message: string | null;
+  createdAt: string;
+  completedAt: string | null;
+}
+
 export interface SonarQualityProject {
   projectId: string;
   projectName: string;
@@ -306,6 +324,19 @@ export class ApiService {
 
   builds(): Observable<BuildRecord[]> {
     return this.http.get<BuildRecord[]>(`${this.baseUrl}/cicd/builds`);
+  }
+
+  deliveryRecords(projectId?: string): Observable<DeliveryRecord[]> {
+    const params = projectId ? new HttpParams().set('projectId', projectId) : undefined;
+    return this.http.get<DeliveryRecord[]>(`${this.baseUrl}/cicd/delivery`, { params });
+  }
+
+  createRelease(request: { projectId: string; version: string; releaseNotes: string }): Observable<DeliveryRecord> {
+    return this.http.post<DeliveryRecord>(`${this.baseUrl}/cicd/delivery/releases`, request);
+  }
+
+  requestRollback(releaseId: string): Observable<DeliveryRecord> {
+    return this.http.post<DeliveryRecord>(`${this.baseUrl}/cicd/delivery/releases/${encodeURIComponent(releaseId)}/rollback`, {});
   }
 
   bugReports(projectId: string): Observable<BugReport[]> {
