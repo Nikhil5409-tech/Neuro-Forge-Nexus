@@ -461,7 +461,7 @@ export class App implements OnInit {
   }
 
   get selectedProjectDelivery(): DeliveryRecord[] {
-    return this.deliveryRecords.filter(record => record.projectId === this.selectedBuildProjectId);
+    return this.deliveryRecords.filter(record => !this.selectedBuildProjectId || record.projectId === this.selectedBuildProjectId);
   }
 
   get projectDeployments(): DeliveryRecord[] {
