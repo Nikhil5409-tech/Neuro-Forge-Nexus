@@ -321,7 +321,7 @@
             }
           </section>
           <section class="panel full-panel">
-            <div class="panel-heading"><div><h2>Deployment history</h2><p>Deployment entries are created from authenticated CI/CD workflow reports.</p></div></div>
+            <div class="panel-heading"><div><h2>Deployment history</h2><p>Deployment entries are created by the Render API and refreshed from Render's deploy status.</p></div></div>
             @if (projectDeployments.length) {
               <div class="project-card-list">
                 @for (record of projectDeployments; track record.id) {
