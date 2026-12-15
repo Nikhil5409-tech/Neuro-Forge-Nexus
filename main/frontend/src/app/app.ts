@@ -530,11 +530,11 @@ export class App implements OnInit {
   }
 
   get isDeliveryOperator(): boolean {
-    return this.currentUser?.role === 'ADMIN' || this.currentUser?.role === 'DEVOPS_ENGINEER';
+    return this.currentUser?.role === 'DEVELOPER';
   }
 
   get canRollbackDelivery(): boolean {
-    return this.currentUser?.role === 'DEVELOPER' || this.currentUser?.role === 'DEVOPS_ENGINEER';
+    return this.currentUser?.role === 'DEVELOPER';
   }
 
   private loadDelivery(): void {
