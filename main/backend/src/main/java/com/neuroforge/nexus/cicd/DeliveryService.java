@@ -19,9 +19,13 @@ public class DeliveryService {
     private final ProjectService projects;
     private final ProjectRepository projectRepository;
     private final CurrentUser currentUser;
+    private final BuildRepository builds;
+    private final RenderDeploymentClient render;
 
-    public DeliveryService(DeliveryRecordRepository records, ProjectService projects, ProjectRepository projectRepository, CurrentUser currentUser) {
-        this.records=records; this.projects=projects; this.projectRepository=projectRepository; this.currentUser=currentUser;
+    public DeliveryService(DeliveryRecordRepository records, ProjectService projects, ProjectRepository projectRepository,
+                           CurrentUser currentUser, BuildRepository builds, RenderDeploymentClient render) {
+        this.records=records; this.projects=projects; this.projectRepository=projectRepository;
+        this.currentUser=currentUser; this.builds=builds; this.render=render;
     }
 
     @Transactional(readOnly=true)
@@ -29,9 +33,72 @@ public class DeliveryService {
         List<UUID> visible=projects.visibleProjects().stream().map(ProjectResponse::id).toList();
         if (projectId != null && !visible.contains(projectId))
             throw new org.springframework.security.access.AccessDeniedException("Project access denied.");
-        return projectId == null
+        List<DeliveryRecord> result = projectId == null
             ? records.findByProjectIdInOrderByCreatedAtDesc(visible)
             : records.findByProjectIdOrderByCreatedAtDesc(projectId);
+        syncPendingDeployments(result);
+        return result;
+    }
+
+    @Transactional
+    public DeliveryRecord deployLatestSuccessfulBuild(UUID projectId) {
+        requireOperator();
+        ProjectResponse project=projects.visibleProjects().stream().filter(p->p.id().equals(projectId))
+            .findFirst().orElseThrow(()->new EntityNotFoundException("Project not found."));
+        String repository=project.repositoryUrl();
+        if (repository == null || repository.isBlank())
+            throw new IllegalStateException("Link a GitHub repository to this project before deploying.");
+        Build build=builds.findFirstByRepositoryAndStatusOrderByCreatedAtDesc(repository, Build.Status.SUCCESS)
+            .orElseGet(()->builds.findAllByOrderByCreatedAtDesc().stream()
+                .filter(b->RenderDeploymentClient.normalize(b.getRepository()).equals(RenderDeploymentClient.normalize(repository)))
+                .filter(b->b.getStatus()==Build.Status.SUCCESS).findFirst()
+                .orElseThrow(()->new IllegalStateException("A successful CI build is required before deployment.")));
+        String serviceId=render.serviceIdFor(repository);
+        var response=render.triggerDeploy(serviceId, build.getCommitSha());
+        String deployId=response.path("id").asText("");
+        if (deployId.isBlank()) throw new IllegalStateException("Render accepted no deploy ID. Check the Render API response.");
+        String status=response.path("status").asText("created");
+        DeliveryRecord record=new DeliveryRecord(DeliveryRecord.Kind.DEPLOYMENT,
+            mapRenderStatus(status), project.id(), repository, build.getRunId(), null,
+            build.getCommitSha().substring(0, Math.min(12, build.getCommitSha().length())),
+            "production", build.getCommitSha(), null, null,
+            "Render deployment " + status + " (deploy " + deployId + ").", isTerminal(status) ? Instant.now() : null);
+        record.setRenderDeployId(deployId);
+        return records.save(record);
+    }
+
+    private void syncPendingDeployments(List<DeliveryRecord> items) {
+        for (DeliveryRecord record : items) {
+            if (record.getKind()!=DeliveryRecord.Kind.DEPLOYMENT || record.getRenderDeployId()==null
+                    || (record.getStatus()!=DeliveryRecord.Status.PENDING && record.getStatus()!=DeliveryRecord.Status.RUNNING)) continue;
+            try {
+                String serviceId=render.serviceIdFor(record.getRepository());
+                var remote=render.getDeploy(serviceId, record.getRenderDeployId());
+                String remoteStatus=remote.path("status").asText("created");
+                DeliveryRecord.Status next=mapRenderStatus(remoteStatus);
+                if (next!=DeliveryRecord.Status.PENDING && next!=DeliveryRecord.Status.RUNNING) {
+                    record.complete(next, "Render deployment " + remoteStatus + ".", Instant.now());
+                    records.save(record);
+                }
+            } catch (RuntimeException ignored) {
+                // A transient Render API outage must not hide delivery history.
+            }
+        }
+    }
+
+    private static DeliveryRecord.Status mapRenderStatus(String status) {
+        return switch (status.toLowerCase(Locale.ROOT)) {
+            case "live" -> DeliveryRecord.Status.SUCCESS;
+            case "build_failed", "update_failed", "pre_deploy_failed", "canceled" -> DeliveryRecord.Status.FAILURE;
+            case "deactivated" -> DeliveryRecord.Status.SKIPPED;
+            case "created", "queued" -> DeliveryRecord.Status.PENDING;
+            default -> DeliveryRecord.Status.RUNNING;
+        };
+    }
+
+    private static boolean isTerminal(String status) {
+        DeliveryRecord.Status mapped=mapRenderStatus(status);
+        return mapped==DeliveryRecord.Status.SUCCESS || mapped==DeliveryRecord.Status.FAILURE || mapped==DeliveryRecord.Status.SKIPPED;
     }
 
     @Transactional
@@ -82,10 +149,20 @@ public class DeliveryService {
             .orElseThrow(()->new EntityNotFoundException("Release not found."));
         boolean visible=projects.visibleProjects().stream().anyMatch(p->p.id().equals(release.getProjectId()));
         if (!visible) throw new org.springframework.security.access.AccessDeniedException("Project access denied.");
-        return records.save(new DeliveryRecord(DeliveryRecord.Kind.ROLLBACK, DeliveryRecord.Status.REQUESTED,
+        DeliveryRecord target=records.findById(release.getTargetRecordId())
+            .orElseThrow(()->new EntityNotFoundException("The release's deployment record was not found."));
+        if (target.getRenderDeployId()==null || target.getRenderDeployId().isBlank())
+            throw new IllegalStateException("This release has no Render deployment ID, so it cannot be rolled back automatically.");
+        String serviceId=render.serviceIdFor(release.getRepository());
+        var response=render.rollback(serviceId, target.getRenderDeployId());
+        String rollbackDeployId=response.path("id").asText("");
+        if (rollbackDeployId.isBlank()) throw new IllegalStateException("Render did not return a rollback deployment ID.");
+        DeliveryRecord rollback=new DeliveryRecord(DeliveryRecord.Kind.ROLLBACK, mapRenderStatus(response.path("status").asText("created")),
             release.getProjectId(), release.getRepository(), release.getRunId(), null, release.getVersion(),
-            release.getEnvironment(), release.getSourceCommit(), null, release.getId(),
-            "Rollback requested. Configure a deployment provider to restore this version.", null));
+            release.getEnvironment(), target.getSourceCommit(), null, release.getId(),
+            "Render rollback triggered to previous deploy " + target.getRenderDeployId() + ".", null);
+        rollback.setRenderDeployId(rollbackDeployId);
+        return records.save(rollback);
     }
 
     // CI callbacks authenticate with the repository webhook secret rather than a user JWT.
