@@ -29,8 +29,7 @@ public class DeliveryService {
             throw new org.springframework.security.access.AccessDeniedException("Project access denied.");
         return projectId == null
             ? records.findByProjectIdInOrderByCreatedAtDesc(visible)
-            : records.findByProjectIdAndKindOrderByCreatedAtDesc(projectId, DeliveryRecord.Kind.DEPLOYMENT)
-                .stream().toList();
+            : records.findByProjectIdOrderByCreatedAtDesc(projectId);
     }
 
     @Transactional
