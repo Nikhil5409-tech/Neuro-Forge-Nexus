@@ -290,6 +290,67 @@
           </section>
         }
 
+        @if (activeView === 'Delivery') {
+          <section class="page-heading">
+            <div><div class="section-kicker">CONTINUOUS DELIVERY</div><h1>Deployments &amp; releases</h1><p>Review deployment telemetry, successful releases and rollback requests for your projects.</p></div>
+            <button class="button button-secondary" type="button" [disabled]="deliveryLoading" (click)="refreshDelivery()">{{ deliveryLoading ? 'Refreshing…' : 'Refresh delivery' }}</button>
+          </section>
+          @if (deliveryLoadError) { <div class="alert error-alert page-alert" role="alert">{{ deliveryLoadError }}</div> }
+          <section class="panel full-panel">
+            <div class="panel-heading"><div><h2>Select project</h2><p>Delivery history is limited to projects you can access.</p></div>
+              <select class="compact-select" aria-label="Select delivery project" [ngModel]="selectedBuildProjectId" (ngModelChange)="onBuildProjectChange($event)">
+                <option value="">All accessible projects</option>
+                @for (project of projects; track project.id) { @if (project.repositoryUrl) { <option [value]="project.id">{{ project.name }}</option> } }
+              </select>
+            </div>
+            @if (isDeliveryOperator) {
+              <div class="delivery-release-form">
+                <h3>Record a release</h3>
+                <p>A release can only be recorded when a successful deployment with the same version exists.</p>
+                <div class="form-grid">
+                  <label class="field-label">Version<input class="search-input" type="text" placeholder="e.g. v1.0.0" [(ngModel)]="deliveryVersion" /></label>
+                  <label class="field-label">Release notes<input class="search-input" type="text" placeholder="What changed in this release?" [(ngModel)]="deliveryNotes" /></label>
+                </div>
+                <button class="button button-primary button-small" type="button" [disabled]="!selectedBuildProjectId || !deliveryVersion.trim()" (click)="createDeliveryRelease()">Record release</button>
+              </div>
+            }
+          </section>
+          <section class="panel full-panel">
+            <div class="panel-heading"><div><h2>Deployment history</h2><p>Deployment entries are created from authenticated CI/CD workflow reports.</p></div></div>
+            @if (projectDeployments.length) {
+              <div class="project-card-list">
+                @for (record of projectDeployments; track record.id) {
+                  <article class="project-card"><div class="project-card-top"><div><div class="project-card-title"><h3>{{ record.version || 'Unversioned deployment' }}</h3><span class="status-pill" [class.status-approved]="record.status === 'SUCCESS'" [class.status-rejected]="record.status === 'FAILURE'" [class.status-pending]="record.status === 'RUNNING' || record.status === 'PENDING'">{{ record.status }}</span></div><p>{{ record.environment || 'Environment not specified' }} · {{ record.repository }}</p><small>Commit {{ record.sourceCommit?.slice(0, 7) || '—' }} · Run #{{ record.runId ?? '—' }}</small></div><div class="project-meta"><span>Started</span><strong>{{ dateLabel(record.createdAt) }}</strong><span>Completed</span><strong>{{ record.completedAt ? dateLabel(record.completedAt) : '—' }}</strong></div></div>@if (record.message) { <p>{{ record.message }}</p> }</article>
+                }
+              </div>
+            } @else { <div class="empty-state"><strong>No deployment records yet</strong><p>When a configured deployment workflow reports its result, it will appear here. Build success alone is not a deployment.</p></div> }
+          </section>
+          <section class="panel full-panel">
+            <div class="panel-heading"><div><h2>Pipeline stages</h2><p>Build, test, quality, Docker and deployment stage events.</p></div></div>
+            @if (projectStages.length) {
+              <div class="project-card-list">@for (record of projectStages; track record.id) {
+                <article class="project-task-item"><strong>{{ record.stageName || 'Pipeline stage' }}</strong><span>{{ record.status }}</span><small>Run #{{ record.runId ?? '—' }} · {{ dateLabel(record.createdAt) }}</small><span>{{ record.message || '—' }}</span></article>
+              }</div>
+            } @else { <div class="empty-state"><strong>No stage events received</strong><p>Stage reporting will populate this section after the managed workflow is updated to send stage events.</p></div> }
+          </section>
+          <section class="panel full-panel">
+            <div class="panel-heading"><div><h2>Release history &amp; rollback requests</h2><p>Successful releases are linked to a successful deployment record.</p></div></div>
+            @if (projectReleases.length) {
+              <div class="project-card-list">@for (release of projectReleases; track release.id) {
+                <article class="project-card"><div class="project-card-top"><div><div class="project-card-title"><h3>{{ release.version }}</h3><span class="status-pill status-approved">RELEASED</span></div><p>{{ release.releaseNotes || 'No release notes provided.' }}</p><small>Source commit {{ release.sourceCommit?.slice(0, 7) || '—' }}</small></div><div class="project-meta"><span>Released</span><strong>{{ dateLabel(release.createdAt) }}</strong></div></div>
+                  @if (isDeliveryOperator) { <button class="button button-secondary button-small" type="button" (click)="requestDeliveryRollback(release)">Request rollback</button> }
+                </article>
+              }</div>
+            } @else { <div class="empty-state"><strong>No releases recorded</strong><p>After a successful deployment, Admin or DevOps can record the release version and notes.</p></div> }
+            @if (selectedProjectDelivery.filter(record => record.kind === 'ROLLBACK').length) {
+              <h3>Rollback requests</h3>
+              @for (rollback of selectedProjectDelivery.filter(record => record.kind === 'ROLLBACK'); track rollback.id) {
+                <div class="project-task-item"><strong>{{ rollback.version }}</strong><span class="status-pill status-pending">{{ rollback.status }}</span><small>{{ rollback.message }}</small></div>
+              }
+            }
+          </section>
+        }
+
         @if (activeView === 'Projects') {
           <section class="page-heading"><div><div class="section-kicker">DELIVERY AT A GLANCE</div><h1>Projects</h1><p>Keep every initiative moving in the right direction.</p></div>@if (canCreateProject) { <button class="button button-primary" (click)="openProjectForm()">＋ <span>New project</span></button> }</section>
           <section class="panel full-panel"><div class="panel-heading"><div><h2>All projects</h2><p>{{ projects.length }} projects in your workspace</p></div><input class="search-input" type="search" placeholder="⌕  Search projects" [(ngModel)]="projectQuery" /></div>
