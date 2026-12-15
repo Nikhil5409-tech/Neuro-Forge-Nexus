@@ -39,6 +39,8 @@ public class DeliveryRecord {
     private String releaseNotes;
     @Column(name="target_record_id")
     private UUID targetRecordId;
+    @Column(name="render_deploy_id", length=100)
+    private String renderDeployId;
     @Column(columnDefinition="TEXT")
     private String message;
     @CreationTimestamp
@@ -63,7 +65,8 @@ public class DeliveryRecord {
     public Long getRunId(){return runId;} public String getStageName(){return stageName;}
     public String getVersion(){return version;} public String getEnvironment(){return environment;}
     public String getSourceCommit(){return sourceCommit;} public String getReleaseNotes(){return releaseNotes;}
-    public UUID getTargetRecordId(){return targetRecordId;} public String getMessage(){return message;}
+    public UUID getTargetRecordId(){return targetRecordId;} public String getRenderDeployId(){return renderDeployId;} public String getMessage(){return message;}
+    public void setRenderDeployId(String value){this.renderDeployId=value;}
     public Instant getCreatedAt(){return createdAt;} public Instant getCompletedAt(){return completedAt;}
 
     public void complete(Status next, String detail, Instant at) {
