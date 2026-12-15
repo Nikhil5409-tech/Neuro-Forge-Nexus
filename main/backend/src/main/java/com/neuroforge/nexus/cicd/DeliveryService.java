@@ -133,6 +133,7 @@ public class DeliveryService {
             .findFirst().orElseThrow(()->new EntityNotFoundException("Project not found."));
         DeliveryRecord deployment=records.findByProjectIdAndKindOrderByCreatedAtDesc(project.id(), DeliveryRecord.Kind.DEPLOYMENT)
             .stream().filter(r->r.getStatus()==DeliveryRecord.Status.SUCCESS)
+            .filter(r->r.getRenderDeployId()!=null && !r.getRenderDeployId().isBlank())
             .findFirst()
             .orElseThrow(()->new IllegalStateException("A successful deployment of this version is required before release."));
         return records.save(new DeliveryRecord(DeliveryRecord.Kind.RELEASE, DeliveryRecord.Status.SUCCESS,
