@@ -305,6 +305,11 @@
             </div>
             @if (isDeliveryOperator) {
               <div class="delivery-release-form">
+                <h3>Deploy to Render</h3>
+                <p>Deploys the latest successful CI commit to the Render service mapped to this project.</p>
+                <button class="button button-primary button-small" type="button" [disabled]="!selectedBuildProjectId || deliveryLoading" (click)="deploySelectedProject()">Deploy latest successful build</button>
+              </div>
+              <div class="delivery-release-form">
                 <h3>Record a release</h3>
                 <p>A release can only be recorded when a successful deployment with the same version exists.</p>
                 <div class="form-grid">
@@ -320,7 +325,7 @@
             @if (projectDeployments.length) {
               <div class="project-card-list">
                 @for (record of projectDeployments; track record.id) {
-                  <article class="project-card"><div class="project-card-top"><div><div class="project-card-title"><h3>{{ record.version || 'Unversioned deployment' }}</h3><span class="status-pill" [class.status-approved]="record.status === 'SUCCESS'" [class.status-rejected]="record.status === 'FAILURE'" [class.status-pending]="record.status === 'RUNNING' || record.status === 'PENDING'">{{ record.status }}</span></div><p>{{ record.environment || 'Environment not specified' }} · {{ record.repository }}</p><small>Commit {{ record.sourceCommit?.slice(0, 7) || '—' }} · Run #{{ record.runId ?? '—' }}</small></div><div class="project-meta"><span>Started</span><strong>{{ dateLabel(record.createdAt) }}</strong><span>Completed</span><strong>{{ record.completedAt ? dateLabel(record.completedAt) : '—' }}</strong></div></div>@if (record.message) { <p>{{ record.message }}</p> }</article>
+                  <article class="project-card"><div class="project-card-top"><div><div class="project-card-title"><h3>{{ record.version || 'Unversioned deployment' }}</h3><span class="status-pill" [class.status-approved]="record.status === 'SUCCESS'" [class.status-rejected]="record.status === 'FAILURE'" [class.status-pending]="record.status === 'RUNNING' || record.status === 'PENDING'">{{ record.status }}</span></div><p>{{ record.environment || 'Environment not specified' }} · {{ record.repository }}</p><small>Commit {{ record.sourceCommit?.slice(0, 7) || '—' }} · Run #{{ record.runId ?? '—' }} · Render {{ record.renderDeployId || 'not linked' }}</small></div><div class="project-meta"><span>Started</span><strong>{{ dateLabel(record.createdAt) }}</strong><span>Completed</span><strong>{{ record.completedAt ? dateLabel(record.completedAt) : '—' }}</strong></div></div>@if (record.message) { <p>{{ record.message }}</p> }</article>
                 }
               </div>
             } @else { <div class="empty-state"><strong>No deployment records yet</strong><p>When a configured deployment workflow reports its result, it will appear here. Build success alone is not a deployment.</p></div> }
