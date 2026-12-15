@@ -54,4 +54,4 @@ app:
   render:
     api-key: ${RENDER_API_KEY:}
     # JSON object: {"owner/repository":"srv-..."}
-    service-ids: '${RENDER_SERVICE_IDS:{}}'
+    service-ids: ${RENDER_SERVICE_IDS:}
