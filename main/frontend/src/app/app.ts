@@ -1,7 +1,7 @@
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { catchError, forkJoin, Observable, of } from 'rxjs';
-import { ApiService, LoginResponse, NotificationItem, ProjectTask, TaskPriority, SonarQualityProject, User } from './api.service';
+import { ApiService, DeliveryRecord, LoginResponse, NotificationItem, ProjectTask, TaskPriority, SonarQualityProject, User } from './api.service';
 import {
   ProjectAssignmentHistory,
   ProjectMember,
@@ -81,6 +81,11 @@ export class App implements OnInit {
   bugData = { title: '', description: '', severity: 'MEDIUM' as BugReportSeverity };
   bugReports: BugReport[] = [];
   builds: BuildRecord[] = [];
+  deliveryRecords: DeliveryRecord[] = [];
+  deliveryLoadError = '';
+  deliveryLoading = false;
+  deliveryVersion = '';
+  deliveryNotes = '';
   buildLoadError = '';
   sonarQualityProjects: SonarQualityProject[] = [];
   sonarQualityLoadError = '';
@@ -138,6 +143,7 @@ export class App implements OnInit {
     { label: 'Sprints', icon: '◷', roles: ['ADMIN', 'PROJECT_MANAGER', 'DEVELOPER'] },
     { label: 'Build status', icon: '⚙', roles: ['ADMIN', 'DEVOPS_ENGINEER'] },
     { label: 'Code quality', icon: '◈', roles: ['ADMIN', 'PROJECT_MANAGER', 'DEVELOPER', 'TESTER', 'DEVOPS_ENGINEER'] },
+    { label: 'Delivery', icon: '⇧', roles: ['ADMIN', 'PROJECT_MANAGER', 'DEVELOPER', 'TESTER', 'DEVOPS_ENGINEER'] },
     { label: 'Notifications', icon: '♧', roles: ['ADMIN', 'PROJECT_MANAGER', 'DEVELOPER', 'TESTER', 'DEVOPS_ENGINEER'] },
   ];
 
@@ -433,6 +439,7 @@ export class App implements OnInit {
       if (this.selectedTestCaseProjectId) this.loadTestCases(this.selectedTestCaseProjectId);
     }
     if (view === 'Build status') this.loadBuilds();
+    if (view === 'Delivery') this.loadDelivery();
     if (view === 'Code quality') this.loadSonarQuality();
     if (view === 'Team') this.loadTeamAssignments();
     if (view === 'Bug reports') {
@@ -447,6 +454,81 @@ export class App implements OnInit {
 
   refreshBuilds(): void {
     this.loadBuilds();
+  }
+
+  refreshDelivery(): void {
+    this.loadDelivery();
+  }
+
+  get selectedProjectDelivery(): DeliveryRecord[] {
+    return this.deliveryRecords.filter(record => record.projectId === this.selectedBuildProjectId);
+  }
+
+  get projectDeployments(): DeliveryRecord[] {
+    return this.selectedProjectDelivery.filter(record => record.kind === 'DEPLOYMENT');
+  }
+
+  get projectReleases(): DeliveryRecord[] {
+    return this.selectedProjectDelivery.filter(record => record.kind === 'RELEASE');
+  }
+
+  get projectStages(): DeliveryRecord[] {
+    return this.selectedProjectDelivery.filter(record => record.kind === 'STAGE');
+  }
+
+  createDeliveryRelease(): void {
+    if (!this.selectedBuildProjectId || !this.deliveryVersion.trim() || !this.isDeliveryOperator) return;
+    this.api.createRelease({
+      projectId: this.selectedBuildProjectId,
+      version: this.deliveryVersion.trim(),
+      releaseNotes: this.deliveryNotes.trim(),
+    }).subscribe({
+      next: () => {
+        this.deliveryVersion = '';
+        this.deliveryNotes = '';
+        this.notice = 'Release history updated from a successful deployment.';
+        this.loadDelivery();
+      },
+      error: (error: unknown) => {
+        this.deliveryLoadError = this.errorMessage(error, 'Release could not be recorded. A successful deployment of this version is required.');
+        this.changeDetector.markForCheck();
+      },
+    });
+  }
+
+  requestDeliveryRollback(release: DeliveryRecord): void {
+    if (!this.isDeliveryOperator || !confirm('Create a rollback request for version ' + (release.version ?? '') + '? This records the request; it does not restore a live environment until a deployment provider is configured.')) return;
+    this.api.requestRollback(release.id).subscribe({
+      next: () => {
+        this.notice = 'Rollback request recorded. Connect a deployment provider to execute the restore.';
+        this.loadDelivery();
+      },
+      error: (error: unknown) => {
+        this.deliveryLoadError = this.errorMessage(error, 'Rollback request could not be recorded.');
+        this.changeDetector.markForCheck();
+      },
+    });
+  }
+
+  get isDeliveryOperator(): boolean {
+    return this.currentUser?.role === 'ADMIN' || this.currentUser?.role === 'DEVOPS_ENGINEER';
+  }
+
+  private loadDelivery(): void {
+    this.deliveryLoading = true;
+    this.deliveryLoadError = '';
+    this.api.deliveryRecords().subscribe({
+      next: records => {
+        this.deliveryRecords = records;
+        this.deliveryLoading = false;
+        this.changeDetector.markForCheck();
+      },
+      error: (error: unknown) => {
+        this.deliveryLoading = false;
+        this.deliveryLoadError = this.errorMessage(error, 'Delivery history could not be loaded.');
+        this.changeDetector.markForCheck();
+      },
+    });
   }
 
   onBuildProjectChange(projectId: string): void {
@@ -562,6 +644,11 @@ export class App implements OnInit {
     this.failedExecutionId = '';
     this.bugReports = [];
     this.builds = [];
+    this.deliveryRecords = [];
+    this.deliveryLoadError = '';
+    this.deliveryLoading = false;
+    this.deliveryVersion = '';
+    this.deliveryNotes = '';
     this.buildLoadError = '';
     this.sonarQualityProjects = [];
     this.sonarQualityLoadError = '';
