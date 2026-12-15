@@ -2,6 +2,7 @@ package com.neuroforge.nexus.cicd;
 
 import com.neuroforge.nexus.api.dto.ProjectResponse;
 import com.neuroforge.nexus.project.ProjectService;
+import com.neuroforge.nexus.project.ProjectRepository;
 import com.neuroforge.nexus.security.CurrentUser;
 import com.neuroforge.nexus.user.Role;
 import org.springframework.stereotype.Service;
@@ -16,10 +17,11 @@ import java.util.UUID;
 public class DeliveryService {
     private final DeliveryRecordRepository records;
     private final ProjectService projects;
+    private final ProjectRepository projectRepository;
     private final CurrentUser currentUser;
 
-    public DeliveryService(DeliveryRecordRepository records, ProjectService projects, CurrentUser currentUser) {
-        this.records=records; this.projects=projects; this.currentUser=currentUser;
+    public DeliveryService(DeliveryRecordRepository records, ProjectService projects, ProjectRepository projectRepository, CurrentUser currentUser) {
+        this.records=records; this.projects=projects; this.projectRepository=projectRepository; this.currentUser=currentUser;
     }
 
     @Transactional(readOnly=true)
@@ -34,7 +36,7 @@ public class DeliveryService {
 
     @Transactional
     public DeliveryRecord recordStage(StageReport report) {
-        ProjectResponse project = projectForRepository(report.repository());
+        var project = projectForRepository(report.repository());
         if (records.existsByRepositoryAndRunIdAndKindAndStageName(report.repository(), report.runId(),
                 DeliveryRecord.Kind.STAGE, report.stageName())) {
             return records.findAllByOrderByCreatedAtDesc().stream()
@@ -42,14 +44,14 @@ public class DeliveryService {
                     && report.runId().equals(r.getRunId()) && report.stageName().equals(r.getStageName()))
                 .findFirst().orElseThrow();
         }
-        return records.save(new DeliveryRecord(DeliveryRecord.Kind.STAGE, report.status(), project.id(),
+        return records.save(new DeliveryRecord(DeliveryRecord.Kind.STAGE, report.status(), project.getId(),
             report.repository(), report.runId(), report.stageName(), null, null, report.commitSha(),
             null, null, report.message(), report.completedAt()));
     }
 
     @Transactional
     public DeliveryRecord recordDeployment(DeploymentReport report) {
-        ProjectResponse project=projectForRepository(report.repository());
+        var project=projectForRepository(report.repository());
         return records.save(new DeliveryRecord(DeliveryRecord.Kind.DEPLOYMENT, report.status(), project.id(),
             report.repository(), report.runId(), null, report.version(), report.environment(),
             report.commitSha(), null, null, report.message(), report.completedAt()));
@@ -58,6 +60,8 @@ public class DeliveryService {
     @Transactional
     public DeliveryRecord createRelease(ReleaseRequest request) {
         requireOperator();
+        if (request.version() == null || request.version().isBlank())
+            throw new IllegalArgumentException("Release version is required.");
         ProjectResponse project=projects.visibleProjects().stream().filter(p->p.id().equals(request.projectId()))
             .findFirst().orElseThrow(()->new EntityNotFoundException("Project not found."));
         DeliveryRecord deployment=records.findByProjectIdAndKindOrderByCreatedAtDesc(project.id(), DeliveryRecord.Kind.DEPLOYMENT)
@@ -76,16 +80,20 @@ public class DeliveryService {
         DeliveryRecord release=records.findById(releaseId)
             .filter(r->r.getKind()==DeliveryRecord.Kind.RELEASE)
             .orElseThrow(()->new EntityNotFoundException("Release not found."));
+        boolean visible=projects.visibleProjects().stream().anyMatch(p->p.id().equals(release.getProjectId()));
+        if (!visible) throw new org.springframework.security.access.AccessDeniedException("Project access denied.");
         return records.save(new DeliveryRecord(DeliveryRecord.Kind.ROLLBACK, DeliveryRecord.Status.REQUESTED,
             release.getProjectId(), release.getRepository(), release.getRunId(), null, release.getVersion(),
             release.getEnvironment(), release.getSourceCommit(), null, release.getId(),
             "Rollback requested. Configure a deployment provider to restore this version.", null));
     }
 
-    private ProjectResponse projectForRepository(String repository) {
-        return projects.visibleProjects().stream()
-            .filter(p->normalize(p.repositoryUrl()).equals(normalize(repository)))
-            .findFirst().orElseThrow(()->new EntityNotFoundException("No accessible project is linked to this repository."));
+    // CI callbacks authenticate with the repository webhook secret rather than a user JWT.
+    // Resolve the repository directly and never rely on CurrentUser in this path.
+    private com.neuroforge.nexus.project.Project projectForRepository(String repository) {
+        return projectRepository.findAllByArchivedAtIsNullOrderByCreatedAtDesc().stream()
+            .filter(p->normalize(p.getRepositoryUrl()).equals(normalize(repository)))
+            .findFirst().orElseThrow(()->new EntityNotFoundException("No active project is linked to this repository."));
     }
     private void requireOperator() {
         Role role=currentUser.require().getRole();
