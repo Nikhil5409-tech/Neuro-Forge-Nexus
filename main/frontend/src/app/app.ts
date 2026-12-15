@@ -476,6 +476,25 @@ export class App implements OnInit {
     return this.selectedProjectDelivery.filter(record => record.kind === 'STAGE');
   }
 
+  deploySelectedProject(): void {
+    if (!this.selectedBuildProjectId || !this.isDeliveryOperator) return;
+    if (!confirm('Deploy the latest successful CI build of this project to its configured Render service?')) return;
+    this.deliveryLoading = true;
+    this.deliveryLoadError = '';
+    this.api.deployProject(this.selectedBuildProjectId).subscribe({
+      next: (record) => {
+        this.deliveryLoading = false;
+        this.notice = 'Render deployment triggered: ' + (record.renderDeployId || record.status) + '. Refresh delivery to check its status.';
+        this.loadDelivery();
+      },
+      error: (error: unknown) => {
+        this.deliveryLoading = false;
+        this.deliveryLoadError = this.errorMessage(error, 'Render deployment could not be started. Check Render configuration.');
+        this.changeDetector.markForCheck();
+      },
+    });
+  }
+
   createDeliveryRelease(): void {
     if (!this.selectedBuildProjectId || !this.deliveryVersion.trim() || !this.isDeliveryOperator) return;
     this.api.createRelease({
