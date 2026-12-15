@@ -343,7 +343,7 @@
             @if (projectReleases.length) {
               <div class="project-card-list">@for (release of projectReleases; track release.id) {
                 <article class="project-card"><div class="project-card-top"><div><div class="project-card-title"><h3>{{ release.version }}</h3><span class="status-pill status-approved">RELEASED</span></div><p>{{ release.releaseNotes || 'No release notes provided.' }}</p><small>Source commit {{ release.sourceCommit?.slice(0, 7) || '—' }}</small></div><div class="project-meta"><span>Released</span><strong>{{ dateLabel(release.createdAt) }}</strong></div></div>
-                  @if (isDeliveryOperator) { <button class="button button-secondary button-small" type="button" (click)="requestDeliveryRollback(release)">Rollback on Render</button> }
+                  @if (canRollbackDelivery) { <button class="button button-secondary button-small" type="button" (click)="requestDeliveryRollback(release)">Rollback on Render</button> }
                 </article>
               }</div>
             } @else { <div class="empty-state"><strong>No releases recorded</strong><p>After a successful deployment, Admin or DevOps can record the release version and notes.</p></div> }
