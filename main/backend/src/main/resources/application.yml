@@ -51,3 +51,7 @@ app:
     app-id: ${GITHUB_APP_ID:}
     installation-id: ${GITHUB_INSTALLATION_ID:}
     private-key: ${GITHUB_PRIVATE_KEY:}
+  render:
+    api-key: ${RENDER_API_KEY:}
+    # JSON object: {"owner/repository":"srv-..."}
+    service-ids: '${RENDER_SERVICE_IDS:{}}'
