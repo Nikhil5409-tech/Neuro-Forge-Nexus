@@ -326,12 +326,12 @@
             } @else { <div class="empty-state"><strong>No deployment records yet</strong><p>When a configured deployment workflow reports its result, it will appear here. Build success alone is not a deployment.</p></div> }
           </section>
           <section class="panel full-panel">
-            <div class="panel-heading"><div><h2>Pipeline stages</h2><p>Build, test, quality, Docker and deployment stage events.</p></div></div>
+            <div class="panel-heading"><div><h2>Pipeline stages</h2><p>Docker build stage events reported by the managed GitHub Actions workflow.</p></div></div>
             @if (projectStages.length) {
               <div class="project-card-list">@for (record of projectStages; track record.id) {
                 <article class="project-task-item"><strong>{{ record.stageName || 'Pipeline stage' }}</strong><span>{{ record.status }}</span><small>Run #{{ record.runId ?? '—' }} · {{ dateLabel(record.createdAt) }}</small><span>{{ record.message || '—' }}</span></article>
               }</div>
-            } @else { <div class="empty-state"><strong>No stage events received</strong><p>Stage reporting will populate this section after the managed workflow is updated to send stage events.</p></div> }
+            } @else { <div class="empty-state"><strong>No stage events received</strong><p>The managed workflow reports the Docker stage when a project repository contains a Dockerfile.</p></div> }
           </section>
           <section class="panel full-panel">
             <div class="panel-heading"><div><h2>Release history &amp; rollback requests</h2><p>Successful releases are linked to a successful deployment record.</p></div></div>
