@@ -516,10 +516,10 @@ export class App implements OnInit {
   }
 
   requestDeliveryRollback(release: DeliveryRecord): void {
-    if (!this.isDeliveryOperator || !confirm('Create a rollback request for version ' + (release.version ?? '') + '? This records the request; it does not restore a live environment until a deployment provider is configured.')) return;
+    if (!this.isDeliveryOperator || !confirm('Roll back the Render service to the deployment linked to release ' + (release.version ?? '') + '? This will trigger a real deployment rollback.')) return;
     this.api.requestRollback(release.id).subscribe({
       next: () => {
-        this.notice = 'Rollback request recorded. Connect a deployment provider to execute the restore.';
+        this.notice = 'Render rollback triggered. Refresh delivery to follow the rollback deployment status.';
         this.loadDelivery();
       },
       error: (error: unknown) => {
