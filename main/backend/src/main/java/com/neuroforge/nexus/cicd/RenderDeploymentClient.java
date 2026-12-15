@@ -22,7 +22,7 @@ public class RenderDeploymentClient {
             RestClient.Builder builder,
             ObjectMapper mapper,
             @Value("${app.render.api-key:}") String apiKey,
-            @Value("${app.render.service-ids:{}}") String serviceIdsJson) {
+            @Value("${app.render.service-ids:}") String serviceIdsJson) {
         this.client = builder.baseUrl("https://api.render.com/v1")
                 .defaultHeader("Accept", "application/json")
                 .defaultHeader("Content-Type", MediaType.APPLICATION_JSON_VALUE)
@@ -30,7 +30,7 @@ public class RenderDeploymentClient {
         this.mapper = mapper;
         this.apiKey = apiKey == null ? "" : apiKey.trim();
         try {
-            this.serviceIds = mapper.readValue(serviceIdsJson,
+            this.serviceIds = mapper.readValue(serviceIdsJson == null || serviceIdsJson.isBlank() ? "{}" : serviceIdsJson,
                     new TypeReference<Map<String, String>>() {});
         } catch (Exception ex) {
             throw new IllegalStateException("RENDER_SERVICE_IDS must be a JSON object mapping repository names to Render service IDs.", ex);
