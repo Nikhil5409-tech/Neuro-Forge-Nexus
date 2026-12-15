@@ -175,13 +175,13 @@ public class DeliveryService {
     }
     private void requireOperator() {
         Role role=currentUser.require().getRole();
-        if (role!=Role.ADMIN && role!=Role.DEVOPS_ENGINEER)
-            throw new org.springframework.security.access.AccessDeniedException("Only Admin or DevOps can deploy and create releases.");
+        if (role!=Role.DEVELOPER)
+            throw new org.springframework.security.access.AccessDeniedException("Only Developers can deploy and create releases.");
     }
     private void requireRollbackOperator() {
         Role role=currentUser.require().getRole();
-        if (role!=Role.DEVELOPER && role!=Role.DEVOPS_ENGINEER)
-            throw new org.springframework.security.access.AccessDeniedException("Only Developers or DevOps Engineers can request a rollback.");
+        if (role!=Role.DEVELOPER)
+            throw new org.springframework.security.access.AccessDeniedException("Only Developers can request a rollback.");
     }
     private static String normalize(String value) {
         if(value==null)return "";
