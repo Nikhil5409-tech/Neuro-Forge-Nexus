@@ -94,6 +94,7 @@ export interface DeliveryRecord {
   sourceCommit: string | null;
   releaseNotes: string | null;
   targetRecordId: string | null;
+  renderDeployId: string | null;
   message: string | null;
   createdAt: string;
   completedAt: string | null;
@@ -329,6 +330,10 @@ export class ApiService {
   deliveryRecords(projectId?: string): Observable<DeliveryRecord[]> {
     const params = projectId ? new HttpParams().set('projectId', projectId) : undefined;
     return this.http.get<DeliveryRecord[]>(`${this.baseUrl}/cicd/delivery`, { params });
+  }
+
+  deployProject(projectId: string): Observable<DeliveryRecord> {
+    return this.http.post<DeliveryRecord>(`${this.baseUrl}/cicd/delivery/projects/${encodeURIComponent(projectId)}/deploy`, {});
   }
 
   createRelease(request: { projectId: string; version: string; releaseNotes: string }): Observable<DeliveryRecord> {
