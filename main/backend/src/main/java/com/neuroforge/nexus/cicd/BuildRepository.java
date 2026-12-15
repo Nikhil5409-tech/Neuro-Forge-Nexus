@@ -23,6 +23,8 @@ public interface BuildRepository extends JpaRepository<Build, UUID> {
 
     List<Build> findAllByOrderByCreatedAtDesc();
 
+    Optional<Build> findFirstByRepositoryAndStatusOrderByCreatedAtDesc(String repository, Build.Status status);
+
     List<Build> findByStatusOrderByCreatedAtDesc(
             Build.Status status
     );
