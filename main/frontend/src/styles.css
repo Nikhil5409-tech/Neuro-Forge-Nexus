@@ -81,7 +81,11 @@ input:focus, select:focus, textarea:focus { border-color: #9c93ee; box-shadow: 0
 .workspace-meta small, .profile-meta small { color: #9a9cac; font-size: 9px; }
 .chevron { color: #a0a2b1; font-size: 17px; }
 .side-section-label { padding: 0 10px 10px; color: #a2a4b1; font-size: 9px; font-weight: 700; letter-spacing: 1px; }
-.side-nav { display: grid; gap: 4px; }
+.side-nav { display: grid; flex: 1 1 auto; align-content: start; gap: 4px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; scrollbar-width: thin; scrollbar-color: #d8d6e8 transparent; }
+.side-nav::-webkit-scrollbar { width: 5px; }
+.side-nav::-webkit-scrollbar-track { background: transparent; }
+.side-nav::-webkit-scrollbar-thumb { border-radius: 999px; background: #d8d6e8; }
+.side-nav::-webkit-scrollbar-thumb:hover { background: #aaa5cf; }
 .nav-item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 40px; padding: 0 11px; border: 0; border-radius: 7px; background: transparent; color: #74788c; text-align: left; font-size: 11px; font-weight: 500; }
 .nav-item:hover { background: #f8f8fc; color: #4f4a8f; }
 .nav-item.active { background: #f0efff; color: #5e51d1; font-weight: 700; }
