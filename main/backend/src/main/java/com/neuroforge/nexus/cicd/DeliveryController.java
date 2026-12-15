@@ -37,6 +37,12 @@ public class DeliveryController {
         return ResponseEntity.ok(delivery.recordDeployment(report));
     }
 
+    @PostMapping("/projects/{projectId}/deploy")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public DeliveryRecord deploy(@PathVariable UUID projectId) {
+        return delivery.deployLatestSuccessfulBuild(projectId);
+    }
+
     @PostMapping("/releases")
     @ResponseStatus(HttpStatus.CREATED)
     public DeliveryRecord release(@RequestBody DeliveryService.ReleaseRequest request) {
