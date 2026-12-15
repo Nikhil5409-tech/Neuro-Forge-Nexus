@@ -87,6 +87,9 @@ jobs:
           NEUROFORGE_MIGRATIONS_DIR: ../database/migrations
         run: mvn --batch-mode --no-transfer-progress clean verify
 
+      - name: Build backend Docker image
+        run: docker build --pull -t "neuroforge-nexus-api:${GITHUB_SHA}" -f Dockerfile .
+
       - name: Upload backend test reports
         if: always()
         uses: actions/upload-artifact@v4
