@@ -516,7 +516,7 @@ export class App implements OnInit {
   }
 
   requestDeliveryRollback(release: DeliveryRecord): void {
-    if (!this.isDeliveryOperator || !confirm('Roll back the Render service to the deployment linked to release ' + (release.version ?? '') + '? This will trigger a real deployment rollback.')) return;
+    if (!this.canRollbackDelivery || !confirm('Roll back the Render service to the deployment linked to release ' + (release.version ?? '') + '? This will trigger a real deployment rollback.')) return;
     this.api.requestRollback(release.id).subscribe({
       next: () => {
         this.notice = 'Render rollback triggered. Refresh delivery to follow the rollback deployment status.';
@@ -531,6 +531,10 @@ export class App implements OnInit {
 
   get isDeliveryOperator(): boolean {
     return this.currentUser?.role === 'ADMIN' || this.currentUser?.role === 'DEVOPS_ENGINEER';
+  }
+
+  get canRollbackDelivery(): boolean {
+    return this.currentUser?.role === 'DEVELOPER' || this.currentUser?.role === 'DEVOPS_ENGINEER';
   }
 
   private loadDelivery(): void {
