@@ -41,13 +41,13 @@ PREVIOUS="$(awk '/server / {gsub(/:8080;.*/, "", $2); gsub(/;/, "", $2); print $
 
 write_upstream() {
   local target="$1"
-  cat > active-upstream.conf.tmp <<EOF
+  cat > active/active-upstream.conf.tmp <<EOF
 upstream active_backend {
   server $target:8080;
   keepalive 32;
 }
 EOF
-  mv active-upstream.conf.tmp active-upstream.conf
+  mv active/active-upstream.conf.tmp active/active-upstream.conf
   docker compose exec -T proxy nginx -t
   docker compose exec -T proxy nginx -s reload
 }
