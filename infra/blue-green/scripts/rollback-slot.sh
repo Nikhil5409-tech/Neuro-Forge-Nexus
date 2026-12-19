@@ -15,13 +15,13 @@ docker run --rm --network "$NETWORK" curlimages/curl:8.12.1 -fsS "http://$TARGET
   echo "Rollback target $TARGET is not healthy; refusing to switch traffic." >&2
   exit 1
 }
-cat > active-upstream.conf.tmp <<EOF
+cat > active/active-upstream.conf.tmp <<EOF
 upstream active_backend {
   server $TARGET:8080;
   keepalive 32;
 }
 EOF
-mv active-upstream.conf.tmp active-upstream.conf
+mv active/active-upstream.conf.tmp active/active-upstream.conf
 docker compose exec -T proxy nginx -t
 docker compose exec -T proxy nginx -s reload
 curl --fail --silent --show-error --max-time 20 "http://127.0.0.1:${BLUEGREEN_HTTP_PORT:-8088}/actuator/health"
