@@ -58,15 +58,7 @@ public class SecurityConfiguration {
                         .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info")
                         .permitAll()
                         .requestMatchers("/actuator/prometheus")
-                        .access((authentication, context) -> {
-                            String address = context.getRequest().getRemoteAddr();
-                            boolean privateMonitoringNetwork = address != null
-                                    && (address.startsWith("10.")
-                                    || address.startsWith("192.168.")
-                                    || address.matches("^172\\.(1[6-9]|2[0-9]|3[01])\\..*"));
-                            return new org.springframework.security.authorization.AuthorizationDecision(
-                                    privateMonitoringNetwork);
-                        })
+                        .hasIpAddress("172.16.0.0/12")
 
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
 
