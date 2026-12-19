@@ -53,6 +53,12 @@ public class SecurityConfiguration {
 
                         .requestMatchers("/api/auth/**").permitAll()
 
+                        // Health is intentionally minimal; detailed actuator data is not exposed.
+                        // Prometheus is exposed for scraping; restrict access at the hosting ingress
+                        // to the monitoring network in production.
+                        .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info", "/actuator/prometheus")
+                        .permitAll()
+
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
 
                         .requestMatchers(HttpMethod.POST, "/api/projects")
