@@ -328,7 +328,7 @@ export class ApiService {
   }
 
   backendHealth(): Observable<{ status: string }> {
-    const backendUrl = this.baseUrl.replace(/\\/api$/, '');
+    const backendUrl = this.baseUrl.replace(/\/api$/, '');
     return this.http.get<{ status: string }>(`${backendUrl}/actuator/health`);
   }
 
