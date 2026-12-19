@@ -13,7 +13,13 @@ case "$SLOT" in blue|green) ;; *) echo "Slot must be blue or green." >&2; exit 2
 command -v docker >/dev/null
 command -v curl >/dev/null
 
-export COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-neuroforge-bluegreen}"
+PREVIOUS="$(awk '/server / {gsub(/:8080;.*/, "", $2); gsub(/;/, "", $2); print $2; exit}' active/active-upstream.conf)"
+[[ "$PREVIOUS" == "blue" || "$PREVIOUS" == "green" ]] || { echo "Cannot determine current active slot." >&2; exit 1; }
+if [[ "$SLOT" == "$PREVIOUS" ]]; then
+  echo "Refusing to redeploy the currently active slot ($SLOT). Deploy to the inactive slot to preserve traffic." >&2
+  exit 1
+fi
+
 case "$SLOT" in
   blue) export BLUE_IMAGE="$IMAGE" ;;
   green) export GREEN_IMAGE="$IMAGE" ;;
@@ -35,9 +41,6 @@ if [[ "$healthy" != true ]]; then
   echo "Candidate $SLOT failed health validation; active traffic was not changed." >&2
   exit 1
 fi
-
-PREVIOUS="$(awk '/server / {gsub(/:8080;.*/, "", $2); gsub(/;/, "", $2); print $2; exit}' active/active-upstream.conf)"
-[[ "$PREVIOUS" == "blue" || "$PREVIOUS" == "green" ]] || { echo "Cannot determine current active slot." >&2; exit 1; }
 
 write_upstream() {
   local target="$1"
