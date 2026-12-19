@@ -124,6 +124,35 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  infrastructure:
+    name: Monitoring and Blue-Green configuration
+    if: always()
+    needs: record-start
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate Docker Compose configurations
+        run: |
+          docker compose --env-file infra/monitoring/.env.example -f infra/monitoring/docker-compose.yml config --quiet
+          docker compose --env-file infra/blue-green/.env.example -f infra/blue-green/docker-compose.yml config --quiet
+
+      - name: Validate deployment shell scripts
+        run: |
+          bash -n infra/blue-green/scripts/deploy-slot.sh
+          bash -n infra/blue-green/scripts/rollback-slot.sh
+
+      - name: Validate dashboard JSON and monitoring YAML
+        run: |
+          python -m json.tool infra/monitoring/grafana/dashboards/neuroforge-overview.json > /dev/null
+          ruby -e 'require "yaml"; ARGV.each { |file| YAML.load_file(file, aliases: true) }; puts "Monitoring YAML syntax OK"' \
+            infra/monitoring/prometheus/prometheus.yml \
+            infra/monitoring/prometheus/alerts.yml \
+            infra/monitoring/alertmanager/alertmanager.yml \
+            infra/monitoring/loki/loki.yml
+
   frontend:
     name: Frontend - Angular / Node.js
     if: always()
@@ -169,6 +198,7 @@ jobs:
       - record-start
       - backend
       - frontend
+      - infrastructure
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -178,6 +208,7 @@ jobs:
           WEBHOOK_SECRET: ${{ secrets.CICD_WEBHOOK_SECRET }}
           BACKEND_RESULT: ${{ needs.backend.result }}
           FRONTEND_RESULT: ${{ needs.frontend.result }}
+          INFRASTRUCTURE_RESULT: ${{ needs.infrastructure.result }}
           REPOSITORY: ${{ github.repository }}
           RUN_ID: ${{ github.run_id }}
           RUN_ATTEMPT: ${{ github.run_attempt }}
@@ -187,12 +218,12 @@ jobs:
             exit 0
           fi
 
-          if [ "$BACKEND_RESULT" = "success" ] && [ "$FRONTEND_RESULT" = "success" ]; then
+          if [ "$BACKEND_RESULT" = "success" ] && [ "$FRONTEND_RESULT" = "success" ] && [ "$INFRASTRUCTURE_RESULT" = "success" ]; then
             BUILD_STATUS="SUCCESS"
             ERROR_SUMMARY=""
           elif [ "$BACKEND_RESULT" = "cancelled" ] || [ "$FRONTEND_RESULT" = "cancelled" ]; then
             BUILD_STATUS="CANCELLED"
-            ERROR_SUMMARY="Backend: $BACKEND_RESULT; Frontend: $FRONTEND_RESULT"
+            ERROR_SUMMARY="Backend: $BACKEND_RESULT; Frontend: $FRONTEND_RESULT; Infrastructure: $INFRASTRUCTURE_RESULT"
           else
             BUILD_STATUS="FAILURE"
             ERROR_SUMMARY="Backend: $BACKEND_RESULT; Frontend: $FRONTEND_RESULT"
