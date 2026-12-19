@@ -1,0 +1,52 @@
+# NeuroForge Nexus Blue-Green deployment (self-hosted Docker)
+
+This is a two-slot deployment pattern for a Docker host with an Nginx traffic router. It is separate from the existing Render single-service integration; it does not silently change or claim to control Render traffic.
+
+## Prerequisites
+
+- A Linux Docker host with Docker Compose v2, curl, and access to both published backend images.
+- A PostgreSQL database reachable privately from both slots.
+- Two independently tagged images (blue and green). The CI workflow currently builds an image but does not publish it to a registry; publish images securely before using this procedure.
+- A private network and TLS termination in front of Nginx for production. Do not expose the example HTTP listener directly to the public internet.
+
+## Configure
+
+1. Copy .env.example to .env.
+2. Set private database credentials, JWT secret, allowed frontend origin, and both image tags.
+3. Start the proxy and initial blue slot:
+
+   docker compose --profile blue up -d blue proxy
+
+4. Confirm the initial route: curl http://localhost:8088/actuator/health.
+
+## Deploy
+
+From this directory, run:
+
+    ./scripts/deploy-slot.sh green ghcr.io/your-org/neuroforge-nexus-api:<new-tag>
+
+The script starts only the candidate slot, checks its actuator health through the private Compose network, switches Nginx upstream, validates the public proxy health, and restores the previous slot if post-switch validation fails. The previous slot remains running for rollback.
+
+For the next release, deploy to blue with a new image tag.
+
+## Roll back
+
+    ./scripts/rollback-slot.sh blue
+
+or
+
+    ./scripts/rollback-slot.sh green
+
+The rollback script refuses to route traffic to a slot that fails its health check.
+
+## Database compatibility
+
+Blue and green share the same database. Use backward-compatible expand/contract migrations: deploy additive schema changes first, keep both application versions compatible during the transition, and remove obsolete columns only after the old slot is retired. The current Flyway migrations must be reviewed for backward compatibility before production traffic switching.
+
+## Security and limitations
+
+- Keep .env, registry credentials, and TLS private keys out of Git.
+- Restrict Nginx access and put TLS/authentication at the edge.
+- The application health endpoint is minimal; add a separate readiness check for external dependencies before relying on it for production traffic.
+- This is a self-hosted Docker/Nginx workflow. Render does not provide a traffic-split operation through the current integration, so these scripts do not change Render service routing.
+- The deployment scripts are not yet invoked by the Developer dashboard. They are a safe operator-run deployment foundation until a secured self-hosted runner and per-project environment mapping are configured.
