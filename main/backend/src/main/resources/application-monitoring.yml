@@ -1,0 +1,7 @@
+# Explicit opt-in profile for trusted monitoring environments only.
+# Do not enable on a public deployment unless ingress restricts /actuator/prometheus.
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
