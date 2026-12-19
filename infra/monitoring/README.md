@@ -4,22 +4,24 @@ This folder provides a local Prometheus + Grafana stack for the Spring Boot back
 
 ## Backend endpoints
 
-The backend exposes:
+The backend exposes by default:
 - `/actuator/health` — minimal health status
-- `/actuator/prometheus` — Micrometer metrics in Prometheus format
+- `/actuator/info` — application information
 
-The metrics endpoint is intentionally available to the scraper. In production, restrict it at the hosting ingress/firewall to the monitoring network; do not expose it broadly to the public internet.
+When the explicit `monitoring` Spring profile is enabled, it additionally exposes `/actuator/prometheus` — Micrometer metrics in Prometheus format.
+
+The metrics endpoint is disabled by default and is exposed only when the `monitoring` Spring profile is enabled. Use that profile for a trusted local monitoring network. Before enabling it in a hosted environment, restrict `/actuator/prometheus` at the ingress/firewall to the Prometheus scraper; do not expose it broadly to the public internet.
 
 ## Start locally
 
-1. Start the backend on port 8080.
+1. Start the backend on port 8080 with the `monitoring` Spring profile enabled (for example, set `SPRING_PROFILES_ACTIVE=monitoring`). The Prometheus endpoint is not exposed by the default application profile.
 2. Copy `.env.example` to `.env` and set a unique strong `GRAFANA_ADMIN_PASSWORD`.
 3. Run from this directory: `docker compose up -d`.
 4. Open Prometheus at `http://localhost:9090`.
 5. Open Grafana at `http://localhost:3000` and sign in using the credentials in `.env`.
 6. The **NeuroForge Nexus - Backend Overview** dashboard is provisioned automatically.
 
-For a remote backend, edit the target in `prometheus/prometheus.yml` to a network-reachable host and port. The backend must permit Prometheus scraping through a private network or authenticated reverse proxy. Do not point a public Prometheus instance at an unrestricted metrics endpoint.
+For a remote backend, edit the target in `prometheus/prometheus.yml` to a network-reachable host and port. Enable the `monitoring` profile only after restricting the metrics path to the scraper through a private network, IP allowlist, or authenticated reverse proxy. Do not point a public Prometheus instance at an unrestricted metrics endpoint.
 
 ## Alert rules
 
