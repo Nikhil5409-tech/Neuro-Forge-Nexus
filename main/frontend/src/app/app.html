@@ -354,9 +354,17 @@
               }
             }
           </section>
+          <section class="panel full-panel">
+            <div class="panel-heading"><div><h2>Service health</h2><p>Live health check from the Spring Boot Actuator endpoint.</p></div>
+              <span class="status-pill" [class.status-approved]="backendHealthStatus === 'UP'" [class.status-rejected]="backendHealthStatus === 'DOWN'" [class.status-pending]="backendHealthStatus === 'UNKNOWN' || backendHealthLoading">{{ backendHealthLoading ? 'CHECKING' : backendHealthStatus }}</span>
+            </div>
+            @if (backendHealthError) { <p class="inline-empty" role="status">{{ backendHealthError }}</p> }
+            <div class="project-meta"><span>Last checked</span><strong>{{ backendHealthCheckedAt ? dateLabel(backendHealthCheckedAt.toISOString()) : 'Not checked yet' }}</strong></div>
+            <p class="inline-empty">This check reports backend application health only. CPU, memory, logs and deployment environment health are available through the Prometheus/Grafana monitoring stack when configured.</p>
+          </section>
         }
 
-        @if (activeView === 'Projects') {
+        @if (activeView === 'Projects')
           <section class="page-heading"><div><div class="section-kicker">DELIVERY AT A GLANCE</div><h1>Projects</h1><p>Keep every initiative moving in the right direction.</p></div>@if (canCreateProject) { <button class="button button-primary" (click)="openProjectForm()">＋ <span>New project</span></button> }</section>
           <section class="panel full-panel"><div class="panel-heading"><div><h2>All projects</h2><p>{{ projects.length }} projects in your workspace</p></div><input class="search-input" type="search" placeholder="⌕  Search projects" [(ngModel)]="projectQuery" /></div>
             @if (filteredProjects.length) { <div class="project-card-list">@for (project of filteredProjects; track project.id) {
