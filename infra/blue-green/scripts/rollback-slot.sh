@@ -8,7 +8,6 @@ fi
 TARGET="$1"
 case "$TARGET" in blue|green) ;; *) echo "Slot must be blue or green." >&2; exit 2;; esac
 [[ -f active/active-upstream.conf ]] || { echo "Active upstream config is missing." >&2; exit 2; }
-export COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-neuroforge-bluegreen}"
 NETWORK="neuroforge-bluegreen"
 
 docker run --rm --network "$NETWORK" curlimages/curl:8.12.1 -fsS "http://$TARGET:8080/actuator/health" >/dev/null || {
