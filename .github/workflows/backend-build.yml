@@ -57,7 +57,7 @@ jobs:
               --arg triggerEvent "$TRIGGER_EVENT" \
               --arg runUrl "$RUN_URL" \
               --arg startedAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-              '{workflowName:$workflowName,repository:$repository,branch:$branch,commitSha:$commitSha,runId:$runId,runAttempt:$runAttempt,triggerEvent:$triggerEvent,runUrl:$runUrl,startedAt:$startedAt}')"
+              '{workflowName:$workflowName,repository:$repository,branch:$branch,commitSha:$commitSha,runId:$runId,runAttempt:$runAttempt,triggerEvent:$triggerEvent,runUrl:$runUrl,startedAt:$startedAt}')" || echo "::warning::CI start callback failed; build verification will continue."
 
   backend:
     name: Backend - Java 21 / Maven
@@ -187,4 +187,4 @@ jobs:
               --arg status "$BUILD_STATUS" \
               --arg completedAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
               --arg errorSummary "$ERROR_SUMMARY" \
-              '{repository:$repository,runId:$runId,runAttempt:$runAttempt,status:$status,completedAt:$completedAt,errorSummary:$errorSummary}')"
+              '{repository:$repository,runId:$runId,runAttempt:$runAttempt,status:$status,completedAt:$completedAt,errorSummary:$errorSummary}')" || echo "::warning::CI completion callback failed; build verification will continue."
