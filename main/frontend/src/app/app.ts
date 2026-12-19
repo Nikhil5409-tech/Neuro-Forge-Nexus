@@ -82,6 +82,10 @@ export class App implements OnInit {
   bugReports: BugReport[] = [];
   builds: BuildRecord[] = [];
   deliveryRecords: DeliveryRecord[] = [];
+  backendHealthStatus = 'UNKNOWN';
+  backendHealthLoading = false;
+  backendHealthError = '';
+  backendHealthCheckedAt: Date | null = null;
   deliveryLoadError = '';
   deliveryLoading = false;
   deliveryVersion = '';
@@ -538,6 +542,7 @@ export class App implements OnInit {
   }
 
   private loadDelivery(): void {
+    this.loadBackendHealth();
     this.deliveryLoading = true;
     this.deliveryLoadError = '';
     this.api.deliveryRecords().subscribe({
@@ -549,6 +554,26 @@ export class App implements OnInit {
       error: (error: unknown) => {
         this.deliveryLoading = false;
         this.deliveryLoadError = this.errorMessage(error, 'Delivery history could not be loaded.');
+        this.changeDetector.markForCheck();
+      },
+    });
+  }
+
+  private loadBackendHealth(): void {
+    this.backendHealthLoading = true;
+    this.backendHealthError = '';
+    this.api.backendHealth().subscribe({
+      next: health => {
+        this.backendHealthStatus = health.status || 'UNKNOWN';
+        this.backendHealthCheckedAt = new Date();
+        this.backendHealthLoading = false;
+        this.changeDetector.markForCheck();
+      },
+      error: () => {
+        this.backendHealthStatus = 'DOWN';
+        this.backendHealthCheckedAt = new Date();
+        this.backendHealthLoading = false;
+        this.backendHealthError = 'Backend health endpoint could not be reached.';
         this.changeDetector.markForCheck();
       },
     });
