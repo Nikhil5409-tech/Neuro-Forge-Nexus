@@ -56,7 +56,7 @@ public class SecurityConfiguration {
 
                         // Health is public but returns status only. Prometheus is opt-in and
                         // limited to private Docker/monitoring network addresses.
-                        .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info")
+                        .requestMatchers("/actuator/health", "/actuator/health/**")
                         .permitAll()
                         .requestMatchers("/actuator/prometheus")
                         .access(new WebExpressionAuthorizationManager("hasIpAddress('172.16.0.0/12')"))
