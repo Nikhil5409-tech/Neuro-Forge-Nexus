@@ -67,7 +67,7 @@ groups:
           description: A monitored container has sustained high CPU usage.
 
       - alert: NeuroForgeContainerHighMemory
-        expr: (container_memory_working_set_bytes{name!=""} / container_spec_memory_limit_bytes{name!=""}) > 0.90
+        expr: (container_memory_working_set_bytes{name!=""} / container_spec_memory_limit_bytes{name!=""}) > 0.90 and container_spec_memory_limit_bytes{name!=""} > 0
         for: 5m
         labels:
           severity: warning
