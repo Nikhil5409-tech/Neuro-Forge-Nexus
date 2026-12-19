@@ -152,6 +152,8 @@ export class App implements OnInit {
   ];
 
   readonly deliverySections = ['Repositories', 'Build status', 'Deployments', 'CI/CD pipelines', 'Monitoring'];
+  readonly monitoringScreens = ['Service Health', 'Resource Monitoring', 'Deployment Tracking', 'Alert Management', 'Log Analysis', 'Rollback Validation'];
+  selectedMonitoringScreen = 'Service Health';
   readonly testingSections = ['Test plans', 'Execution history', 'Quality insights'];
 
   get firstName(): string {
@@ -462,6 +464,12 @@ export class App implements OnInit {
 
   refreshDelivery(): void {
     this.loadDelivery();
+  }
+
+  selectMonitoringScreen(screen: string): void {
+    if (this.monitoringScreens.includes(screen)) this.selectedMonitoringScreen = screen;
+    if (screen === 'Service Health') this.loadBackendHealth();
+    if (screen === 'Deployment Tracking' || screen === 'Rollback Validation') this.loadDelivery();
   }
 
   get selectedProjectDelivery(): DeliveryRecord[] {
