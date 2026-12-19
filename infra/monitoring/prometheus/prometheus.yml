@@ -11,4 +11,4 @@ scrape_configs:
     scrape_interval: 15s
     static_configs:
       - targets:
-          - ${PROMETHEUS_TARGET:-host.docker.internal:8080}
+          - host.docker.internal:8080
