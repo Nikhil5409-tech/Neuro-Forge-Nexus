@@ -17,7 +17,7 @@ For a local development backend, use the existing backend environment and set SP
 5. Open Grafana at http://localhost:3000, Prometheus at http://localhost:9090 and Alertmanager at http://localhost:9093.
 6. Grafana provisions the NeuroForge Prometheus and Loki data sources and the Backend Overview dashboard automatically.
 
-If no valid alert webhook receiver is available, Alertmanager cannot start. Prometheus rules still evaluate and can be inspected in Prometheus, but notifications will not be delivered. The webhook receiver receives firing and resolved Alertmanager JSON payloads.
+If ALERT_WEBHOOK_URL is empty, Alertmanager starts with a no-op receiver: firing alerts remain visible in its UI, but no notifications are delivered. Set a private webhook URL to enable delivery. The receiver gets firing and resolved Alertmanager JSON payloads.
 
 ## Included telemetry
 
