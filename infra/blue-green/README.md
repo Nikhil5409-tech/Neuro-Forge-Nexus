@@ -23,7 +23,7 @@ This is a two-slot deployment pattern for a Docker host with an Nginx traffic ro
 
 From this directory, run:
 
-    ./scripts/deploy-slot.sh green ghcr.io/your-org/neuroforge-nexus-api:<new-tag>
+    bash scripts/deploy-slot.sh green ghcr.io/your-org/neuroforge-nexus-api:<new-tag>
 
 The script starts only the candidate slot, checks its actuator health through the private Compose network, switches Nginx upstream, validates the public proxy health, and restores the previous slot if post-switch validation fails. The previous slot remains running for rollback.
 
@@ -31,7 +31,7 @@ For the next release, deploy to blue with a new image tag.
 
 ## Roll back
 
-    ./scripts/rollback-slot.sh blue
+    bash scripts/rollback-slot.sh blue
 
 or
 
