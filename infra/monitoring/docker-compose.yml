@@ -35,7 +35,7 @@ services:
       - alertmanager-data:/alertmanager
     entrypoint: ["/bin/sh", "-c"]
     command:
-      - 'if [ -z "$$ALERT_WEBHOOK_URL" ]; then echo "Set ALERT_WEBHOOK_URL in infra/monitoring/.env to enable alert notifications."; exit 1; fi; sed "s|__ALERT_WEBHOOK_URL__|$$ALERT_WEBHOOK_URL|g" /etc/alertmanager/alertmanager.yml.template > /tmp/alertmanager.yml; exec /bin/alertmanager --config.file=/tmp/alertmanager.yml --storage.path=/alertmanager'
+      - 'if [ -n "$ALERT_WEBHOOK_URL" ]; then sed "s|__ALERT_WEBHOOK_URL__|$ALERT_WEBHOOK_URL|g" /etc/alertmanager/alertmanager.yml.template > /tmp/alertmanager.yml; else sed -e "s/receiver: neuroforge-webhook/receiver: neuroforge-noop/" -e "s|__ALERT_WEBHOOK_URL__|http://127.0.0.1:1/disabled|g" /etc/alertmanager/alertmanager.yml.template > /tmp/alertmanager.yml; fi; exec /bin/alertmanager --config.file=/tmp/alertmanager.yml --storage.path=/alertmanager'
 
   node-exporter:
     image: prom/node-exporter:v1.9.1
