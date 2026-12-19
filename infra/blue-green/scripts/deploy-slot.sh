@@ -21,7 +21,7 @@ esac
 
 docker compose --profile "$SLOT" up -d --no-deps "$SLOT"
 
-NETWORK="${COMPOSE_PROJECT_NAME}_delivery"
+NETWORK="neuroforge-bluegreen"
 echo "Waiting for candidate $SLOT to become healthy..."
 healthy=false
 for attempt in $(seq 1 30); do
@@ -36,7 +36,7 @@ if [[ "$healthy" != true ]]; then
   exit 1
 fi
 
-PREVIOUS="$(awk '/server / {gsub(/:8080;.*/, "", $2); gsub(/;/, "", $2); print $2; exit}' active-upstream.conf)"
+PREVIOUS="$(awk '/server / {gsub(/:8080;.*/, "", $2); gsub(/;/, "", $2); print $2; exit}' active/active-upstream.conf)"
 [[ "$PREVIOUS" == "blue" || "$PREVIOUS" == "green" ]] || { echo "Cannot determine current active slot." >&2; exit 1; }
 
 write_upstream() {
