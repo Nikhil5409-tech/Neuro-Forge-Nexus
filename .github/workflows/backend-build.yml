@@ -221,12 +221,12 @@ jobs:
           if [ "$BACKEND_RESULT" = "success" ] && [ "$FRONTEND_RESULT" = "success" ] && [ "$INFRASTRUCTURE_RESULT" = "success" ]; then
             BUILD_STATUS="SUCCESS"
             ERROR_SUMMARY=""
-          elif [ "$BACKEND_RESULT" = "cancelled" ] || [ "$FRONTEND_RESULT" = "cancelled" ]; then
+          elif [ "$BACKEND_RESULT" = "cancelled" ] || [ "$FRONTEND_RESULT" = "cancelled" ] || [ "$INFRASTRUCTURE_RESULT" = "cancelled" ]; then
             BUILD_STATUS="CANCELLED"
             ERROR_SUMMARY="Backend: $BACKEND_RESULT; Frontend: $FRONTEND_RESULT; Infrastructure: $INFRASTRUCTURE_RESULT"
           else
             BUILD_STATUS="FAILURE"
-            ERROR_SUMMARY="Backend: $BACKEND_RESULT; Frontend: $FRONTEND_RESULT"
+            ERROR_SUMMARY="Backend: $BACKEND_RESULT; Frontend: $FRONTEND_RESULT; Infrastructure: $INFRASTRUCTURE_RESULT"
           fi
 
           curl --fail-with-body --silent --show-error \
