@@ -18,6 +18,7 @@ services:
     depends_on:
       - node-exporter
       - cadvisor
+      - alertmanager
 
   alertmanager:
     image: prom/alertmanager:v0.28.1
