@@ -19,7 +19,7 @@ The metrics endpoint is intentionally available to the scraper. In production, r
 5. Open Grafana at `http://localhost:3000` and sign in using the credentials in `.env`.
 6. The **NeuroForge Nexus - Backend Overview** dashboard is provisioned automatically.
 
-For a remote backend, set `PROMETHEUS_TARGET` to a network-reachable host and port. The backend must permit Prometheus scraping through a private network or authenticated reverse proxy. Do not point a public Prometheus instance at an unrestricted metrics endpoint.
+For a remote backend, edit the target in `prometheus/prometheus.yml` to a network-reachable host and port. The backend must permit Prometheus scraping through a private network or authenticated reverse proxy. Do not point a public Prometheus instance at an unrestricted metrics endpoint.
 
 ## Alert rules
 
