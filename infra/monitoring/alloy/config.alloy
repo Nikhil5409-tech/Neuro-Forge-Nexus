@@ -1,9 +1,9 @@
 discovery.docker "containers" {
-  host = "unix:///var/run/docker.sock"
+  host = "tcp://docker-socket-proxy:2375"
 }
 
 loki.source.docker "containers" {
-  host       = "unix:///var/run/docker.sock"
+  host       = "tcp://docker-socket-proxy:2375"
   targets    = discovery.docker.containers.targets
   labels     = { job = "docker", host = "neuroforge" }
   forward_to = [loki.write.default.receiver]
