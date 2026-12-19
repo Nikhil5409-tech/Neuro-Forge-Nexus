@@ -25,6 +25,8 @@ services:
     profiles: ["green"]
     restart: unless-stopped
     environment: *backend-environment
+    volumes:
+      - ../../main/database/migrations:/app/migrations:ro
     expose:
       - "8080"
     networks: [delivery]
