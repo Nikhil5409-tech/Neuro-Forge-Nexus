@@ -1,0 +1,29 @@
+groups:
+  - name: neuroforge-backend
+    rules:
+      - alert: NeuroForgeBackendTargetDown
+        expr: up{job="neuroforge-backend"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: NeuroForge backend is unreachable
+          description: Prometheus has been unable to scrape the backend for more than two minutes.
+
+      - alert: NeuroForgeHighJvmHeapUsage
+        expr: (jvm_memory_used_bytes{area="heap"} / jvm_memory_max_bytes{area="heap"}) > 0.85
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: JVM heap usage is above 85 percent
+          description: The backend JVM heap has remained above 85 percent for five minutes.
+
+      - alert: NeuroForgeHighHttp5xxRate
+        expr: sum(rate(http_server_requests_seconds_count{status=~"5.."}[5m])) / clamp_min(sum(rate(http_server_requests_seconds_count[5m])), 0.001) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Backend HTTP 5xx rate is above 5 percent
+          description: More than five percent of backend HTTP requests have returned 5xx responses over five minutes.
