@@ -6,7 +6,7 @@ This is a two-slot deployment pattern for a Docker host with an Nginx traffic ro
 
 - A Linux Docker host with Docker Compose v2, curl, and access to both published backend images.
 - A PostgreSQL database reachable privately from both slots.
-- Two independently tagged images (blue and green). The CI workflow currently builds an image but does not publish it to a registry; publish images securely before using this procedure.
+- Two independently tagged images (blue and green). The CI workflow publishes backend images to GitHub Container Registry on pushes to master, tagged with the commit SHA and latest. A self-hosted deployment host must authenticate to GHCR and pull the intended immutable SHA tag.
 - A private network and TLS termination in front of Nginx for production. Do not expose the example HTTP listener directly to the public internet.
 
 ## Configure
@@ -23,7 +23,7 @@ This is a two-slot deployment pattern for a Docker host with an Nginx traffic ro
 
 From this directory, run:
 
-    bash scripts/deploy-slot.sh green ghcr.io/your-org/neuroforge-nexus-api:<new-tag>
+    bash scripts/deploy-slot.sh green ghcr.io/nikhil5409-tech/neuroforge-nexus-api:<commit-sha>
 
 The script starts only the candidate slot, checks its actuator health through the private Compose network, switches Nginx upstream, validates the public proxy health, and restores the previous slot if post-switch validation fails. The previous slot remains running for rollback.
 
