@@ -415,6 +415,7 @@
               </div>
             }
           </section>
+          @if (selectedMonitoringScreen === 'Service Health') {
           <section class="panel full-panel">
             <div class="panel-heading"><div><h2>Service health</h2><p>Live health check from the Spring Boot Actuator endpoint.</p></div>
               <span class="status-pill" [class.status-approved]="backendHealthStatus === 'UP'" [class.status-rejected]="backendHealthStatus === 'DOWN'" [class.status-pending]="backendHealthStatus === 'UNKNOWN' || backendHealthLoading">{{ backendHealthLoading ? 'CHECKING' : backendHealthStatus }}</span>
@@ -423,6 +424,7 @@
             <div class="project-meta"><span>Last checked</span><strong>{{ backendHealthCheckedAt ? dateLabel(backendHealthCheckedAt.toISOString()) : 'Not checked yet' }}</strong></div>
             <p class="inline-empty">This check reports backend application health only. CPU, memory, logs and deployment environment health are available through the Prometheus/Grafana monitoring stack when configured.</p>
           </section>
+          }
         }
 
         @if (activeView === 'Projects') {
