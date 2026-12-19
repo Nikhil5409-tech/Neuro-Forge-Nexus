@@ -346,7 +346,7 @@
                   @if (canRollbackDelivery) { <button class="button button-secondary button-small" type="button" (click)="requestDeliveryRollback(release)">Rollback on Render</button> }
                 </article>
               }</div>
-            } @else { <div class="empty-state"><strong>No releases recorded</strong><p>After a successful deployment, Admin or DevOps can record the release version and notes.</p></div> }
+            } @else { <div class="empty-state"><strong>No releases recorded</strong><p>After a successful deployment, a Developer can record the release version and notes.</p></div> }
             @if (selectedProjectDelivery.filter(record => record.kind === 'ROLLBACK').length) {
               <h3>Rollback requests</h3>
               @for (rollback of selectedProjectDelivery.filter(record => record.kind === 'ROLLBACK'); track rollback.id) {
