@@ -28,7 +28,7 @@ If ALERT_WEBHOOK_URL is empty, Alertmanager starts with a no-op receiver: firing
 - Prometheus alert rules for backend availability, JVM heap, HTTP 5xx, host CPU/memory/disk and container CPU/memory.
 - Alertmanager grouping and webhook delivery for firing and resolved alerts.
 
-The host and container exporters are internal to the Compose network and are not published on host ports. The Docker socket is mounted into Alloy for container discovery and log collection; access to that socket is effectively privileged host access. Run this stack only on a trusted Docker host and restrict Grafana/Prometheus/Alertmanager ports with firewall rules or a private reverse proxy.
+The host and container exporters are internal to the Compose network and are not published on host ports. The Docker socket is mounted only into a restricted socket-proxy container with write methods disabled; Alloy connects to that proxy and does not receive the raw socket. The socket proxy still has privileged visibility into Docker metadata, so run this stack only on a trusted Docker host. Grafana, Prometheus and Alertmanager bind to localhost by default; use a private authenticated reverse proxy if remote access is required.
 
 ## Hosted services and limitations
 
