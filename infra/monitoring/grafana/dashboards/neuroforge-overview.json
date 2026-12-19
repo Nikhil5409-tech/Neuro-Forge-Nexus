@@ -1,0 +1,44 @@
+{
+  "id": null,
+  "uid": "neuroforge-overview",
+  "title": "NeuroForge Nexus - Backend Overview",
+  "tags": ["neuroforge", "milestone-4"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "Backend scrape status",
+      "type": "stat",
+      "gridPos": {"h": 5, "w": 6, "x": 0, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "neuroforge-prometheus"},
+      "targets": [{"expr": "up{job=\"neuroforge-backend\"}", "legendFormat": "Backend up"}]
+    },
+    {
+      "id": 2,
+      "title": "HTTP request rate",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 6, "y": 0},
+      "datasource": {"type": "prometheus", "uid": "neuroforge-prometheus"},
+      "targets": [{"expr": "sum by (uri) (rate(http_server_requests_seconds_count[5m]))", "legendFormat": "{{uri}}"}]
+    },
+    {
+      "id": 3,
+      "title": "HTTP 5xx responses",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
+      "datasource": {"type": "prometheus", "uid": "neuroforge-prometheus"},
+      "targets": [{"expr": "sum(rate(http_server_requests_seconds_count{status=~\"5..\"}[5m]))", "legendFormat": "5xx / sec"}]
+    },
+    {
+      "id": 4,
+      "title": "JVM heap usage",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
+      "datasource": {"type": "prometheus", "uid": "neuroforge-prometheus"},
+      "targets": [{"expr": "jvm_memory_used_bytes{area=\"heap\"}", "legendFormat": "Used bytes"}]
+    }
+  ]
+}
