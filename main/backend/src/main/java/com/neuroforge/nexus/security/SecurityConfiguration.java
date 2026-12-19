@@ -53,12 +53,20 @@ public class SecurityConfiguration {
 
                         .requestMatchers("/api/auth/**").permitAll()
 
-                        // Health and application info are public; Prometheus is enabled only
-                        // with the explicit monitoring Spring profile and should be network-restricted.
+                        // Health is public but returns status only. Prometheus is opt-in and
+                        // limited to private Docker/monitoring network addresses.
                         .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info")
                         .permitAll()
                         .requestMatchers("/actuator/prometheus")
-                        .permitAll()
+                        .access((authentication, context) -> {
+                            String address = context.getRequest().getRemoteAddr();
+                            boolean privateMonitoringNetwork = address != null
+                                    && (address.startsWith("10.")
+                                    || address.startsWith("192.168.")
+                                    || address.matches("^172\\.(1[6-9]|2[0-9]|3[01])\\..*"));
+                            return new org.springframework.security.authorization.AuthorizationDecision(
+                                    privateMonitoringNetwork);
+                        })
 
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
 
