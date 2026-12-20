@@ -8,6 +8,8 @@ fi
 TARGET="$1"
 case "$TARGET" in blue|green) ;; *) echo "Slot must be blue or green." >&2; exit 2;; esac
 [[ -f active/active-upstream.conf ]] || { echo "Active upstream config is missing." >&2; exit 2; }
+# Health probes use the isolated Docker bridge and host loopback only.
+# Public traffic must reach this proxy through the host's TLS-terminating edge proxy.
 NETWORK="neuroforge-bluegreen"
 
 docker run --rm --network "$NETWORK" curlimages/curl:8.12.1 -fsS "http://$TARGET:8080/actuator/health" >/dev/null || {
