@@ -27,6 +27,9 @@ esac
 
 docker compose --profile "$SLOT" up -d --no-deps "$SLOT"
 
+# Candidate health traffic stays inside the isolated Docker bridge network.
+# The post-switch HTTP probe uses the host loopback listener only; public TLS must
+# terminate at the host edge proxy (see infra/blue-green/README.md).
 NETWORK="neuroforge-bluegreen"
 echo "Waiting for candidate $SLOT to become healthy..."
 healthy=false
