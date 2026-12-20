@@ -82,6 +82,10 @@ export class App implements OnInit {
   bugReports: BugReport[] = [];
   builds: BuildRecord[] = [];
   deliveryRecords: DeliveryRecord[] = [];
+  backendHealthStatus = 'UNKNOWN';
+  backendHealthLoading = false;
+  backendHealthError = '';
+  backendHealthCheckedAt: Date | null = null;
   deliveryLoadError = '';
   deliveryLoading = false;
   deliveryVersion = '';
@@ -148,6 +152,8 @@ export class App implements OnInit {
   ];
 
   readonly deliverySections = ['Repositories', 'Build status', 'Deployments', 'CI/CD pipelines', 'Monitoring'];
+  readonly monitoringScreens = ['Service Health', 'Resource Monitoring', 'Deployment Tracking', 'Alert Management', 'Log Analysis', 'Rollback Validation'];
+  selectedMonitoringScreen = 'Service Health';
   readonly testingSections = ['Test plans', 'Execution history', 'Quality insights'];
 
   get firstName(): string {
@@ -460,6 +466,12 @@ export class App implements OnInit {
     this.loadDelivery();
   }
 
+  selectMonitoringScreen(screen: string): void {
+    if (this.monitoringScreens.includes(screen)) this.selectedMonitoringScreen = screen;
+    if (screen === 'Service Health') this.loadBackendHealth();
+    if (screen === 'Deployment Tracking' || screen === 'Rollback Validation') this.loadDelivery();
+  }
+
   get selectedProjectDelivery(): DeliveryRecord[] {
     return this.deliveryRecords.filter(record => !this.selectedBuildProjectId || record.projectId === this.selectedBuildProjectId);
   }
@@ -538,6 +550,7 @@ export class App implements OnInit {
   }
 
   private loadDelivery(): void {
+    this.loadBackendHealth();
     this.deliveryLoading = true;
     this.deliveryLoadError = '';
     this.api.deliveryRecords().subscribe({
@@ -549,6 +562,26 @@ export class App implements OnInit {
       error: (error: unknown) => {
         this.deliveryLoading = false;
         this.deliveryLoadError = this.errorMessage(error, 'Delivery history could not be loaded.');
+        this.changeDetector.markForCheck();
+      },
+    });
+  }
+
+  private loadBackendHealth(): void {
+    this.backendHealthLoading = true;
+    this.backendHealthError = '';
+    this.api.backendHealth().subscribe({
+      next: health => {
+        this.backendHealthStatus = health.status || 'UNKNOWN';
+        this.backendHealthCheckedAt = new Date();
+        this.backendHealthLoading = false;
+        this.changeDetector.markForCheck();
+      },
+      error: () => {
+        this.backendHealthStatus = 'DOWN';
+        this.backendHealthCheckedAt = new Date();
+        this.backendHealthLoading = false;
+        this.backendHealthError = 'Backend health endpoint could not be reached.';
         this.changeDetector.markForCheck();
       },
     });

@@ -55,3 +55,22 @@ app:
     api-key: ${RENDER_API_KEY:}
     # JSON object: {"owner/repository":"srv-..."}
     service-ids: ${RENDER_SERVICE_IDS:}
+
+# Milestone 4 observability endpoints. Metrics are exposed for Prometheus scraping.
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: when_authorized
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+  prometheus:
+    metrics:
+      export:
+        enabled: true

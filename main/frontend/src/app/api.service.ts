@@ -327,6 +327,11 @@ export class ApiService {
     return this.http.get<BuildRecord[]>(`${this.baseUrl}/cicd/builds`);
   }
 
+  backendHealth(): Observable<{ status: string }> {
+    const backendUrl = this.baseUrl.replace(/\/api$/, '');
+    return this.http.get<{ status: string }>(`${backendUrl}/actuator/health`);
+  }
+
   deliveryRecords(projectId?: string): Observable<DeliveryRecord[]> {
     const params = projectId ? new HttpParams().set('projectId', projectId) : undefined;
     return this.http.get<DeliveryRecord[]>(`${this.baseUrl}/cicd/delivery`, { params });

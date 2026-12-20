@@ -346,7 +346,7 @@
                   @if (canRollbackDelivery) { <button class="button button-secondary button-small" type="button" (click)="requestDeliveryRollback(release)">Rollback on Render</button> }
                 </article>
               }</div>
-            } @else { <div class="empty-state"><strong>No releases recorded</strong><p>After a successful deployment, Admin or DevOps can record the release version and notes.</p></div> }
+            } @else { <div class="empty-state"><strong>No releases recorded</strong><p>After a successful deployment, a Developer can record the release version and notes.</p></div> }
             @if (selectedProjectDelivery.filter(record => record.kind === 'ROLLBACK').length) {
               <h3>Rollback requests</h3>
               @for (rollback of selectedProjectDelivery.filter(record => record.kind === 'ROLLBACK'); track rollback.id) {
@@ -354,6 +354,77 @@
               }
             }
           </section>
+          <section class="panel full-panel monitoring-center">
+            <div class="panel-heading"><div><h2>Release &amp; monitoring center</h2><p>Six operational views for service health, resources, deployments, alerts, logs and rollback checks.</p></div></div>
+            <nav class="monitoring-screen-tabs" aria-label="Monitoring screens">
+              @for (screen of monitoringScreens; track screen) {
+                <button type="button" class="button button-secondary button-small" [class.monitoring-tab-active]="selectedMonitoringScreen === screen" (click)="selectMonitoringScreen(screen)">{{ screen }}</button>
+              }
+            </nav>
+            @if (selectedMonitoringScreen === 'Resource Monitoring') {
+              <div class="monitoring-screen-content">
+                <h3>Host and container resources</h3>
+                <p>Prometheus collects host CPU, memory and filesystem metrics through Node Exporter, and per-container CPU and memory through cAdvisor. Grafana displays the live measurements; this page does not invent values when exporters are unavailable.</p>
+                <a class="repository-link" href="http://localhost:3000/d/neuroforge-overview/neuroforge-nexus-backend-overview" target="_blank" rel="noopener noreferrer">Open resource dashboard ↗</a>
+                <p class="inline-empty">Host-level metrics require the self-hosted Linux Docker monitoring stack. They are not automatically available for Render-hosted services.</p>
+              </div>
+            }
+            @if (selectedMonitoringScreen === 'Deployment Tracking') {
+              <div class="monitoring-screen-content">
+                <h3>Deployment tracking</h3>
+                @if (projectDeployments.length) {
+                  <div class="project-card-list">@for (record of projectDeployments; track record.id) {
+                    <article class="project-task-item"><strong>{{ record.version || 'Unversioned deployment' }}</strong><span>{{ record.status }}</span><small>{{ record.environment || 'Environment not specified' }} · {{ dateLabel(record.createdAt) }}</small><span>{{ record.sourceCommit || 'Commit not recorded' }}</span></article>
+                  }</div>
+                } @else { <p class="inline-empty">No deployment telemetry is available for the selected projects yet.</p> }
+              </div>
+            }
+            @if (selectedMonitoringScreen === 'Alert Management') {
+              <div class="monitoring-screen-content">
+                <h3>Alert rules and notifications</h3>
+                <ul class="monitoring-rule-list">
+                  <li>Backend scrape target unavailable</li><li>JVM heap usage above 85%</li><li>HTTP 5xx rate above 5%</li><li>Host CPU, memory and disk thresholds</li><li>Container CPU and memory thresholds</li>
+                </ul>
+                <a class="repository-link" href="http://localhost:9093" target="_blank" rel="noopener noreferrer">Open Alertmanager ↗</a>
+                <p class="inline-empty">Configure a private Alertmanager-compatible webhook URL in infra/monitoring/.env to deliver firing and resolved alerts. Alertmanager must be running on the monitoring host.</p>
+              </div>
+            }
+            @if (selectedMonitoringScreen === 'Log Analysis') {
+              <div class="monitoring-screen-content">
+                <h3>Centralized container logs</h3>
+                <p>Grafana Alloy tails Docker container stdout and stderr and forwards them to Loki. Use Grafana Explore to filter logs by container labels and time range.</p>
+                <a class="repository-link" href="http://localhost:3000/explore?left=%7B%22datasource%22%3A%22neuroforge-loki%22%2C%22queries%22%3A%5B%7B%22expr%22%3A%22%7Bjob%3D%5C%22docker%5C%22%7D%22%7D%5D%7D" target="_blank" rel="noopener noreferrer">Open Loki log explorer ↗</a>
+                <p class="inline-empty">The Docker socket grants powerful host access. Run Alloy only on a trusted monitoring host. Render logs require a separate supported export/forwarding integration.</p>
+              </div>
+            }
+            @if (selectedMonitoringScreen === 'Rollback Validation') {
+              <div class="monitoring-screen-content">
+                <h3>Rollback history and validation</h3>
+                @if (selectedProjectDelivery.filter(record => record.kind === 'ROLLBACK').length) {
+                  <div class="project-card-list">@for (record of selectedProjectDelivery.filter(item => item.kind === 'ROLLBACK'); track record.id) {
+                    <article class="project-task-item"><strong>{{ record.version || 'Rollback request' }}</strong><span>{{ record.status }}</span><small>{{ record.message || 'No validation details reported' }}</small><span>{{ dateLabel(record.createdAt) }}</span></article>
+                  }</div>
+                } @else { <p class="inline-empty">No rollback events have been recorded for the selected projects.</p> }
+                @if (isDeliveryOperator && projectReleases.length) {
+                  <h4>Available release rollback actions</h4>
+                  @for (release of projectReleases; track release.id) {
+                    <div class="project-task-item"><strong>{{ release.version }}</strong><span>{{ release.status }}</span><button class="button button-secondary button-small" type="button" (click)="requestDeliveryRollback(release)">Rollback release</button></div>
+                  }
+                }
+                <p class="inline-empty">Rollback actions remain Developer-only. The request is recorded and the deployment provider must confirm the resulting deployment status.</p>
+              </div>
+            }
+          </section>
+          @if (selectedMonitoringScreen === 'Service Health') {
+          <section class="panel full-panel">
+            <div class="panel-heading"><div><h2>Service health</h2><p>Live health check from the Spring Boot Actuator endpoint.</p></div>
+              <span class="status-pill" [class.status-approved]="backendHealthStatus === 'UP'" [class.status-rejected]="backendHealthStatus === 'DOWN'" [class.status-pending]="backendHealthStatus === 'UNKNOWN' || backendHealthLoading">{{ backendHealthLoading ? 'CHECKING' : backendHealthStatus }}</span>
+            </div>
+            @if (backendHealthError) { <p class="inline-empty" role="status">{{ backendHealthError }}</p> }
+            <div class="project-meta"><span>Last checked</span><strong>{{ backendHealthCheckedAt ? dateLabel(backendHealthCheckedAt.toISOString()) : 'Not checked yet' }}</strong></div>
+            <p class="inline-empty">This check reports backend application health only. CPU, memory, logs and deployment environment health are available through the Prometheus/Grafana monitoring stack when configured.</p>
+          </section>
+          }
         }
 
         @if (activeView === 'Projects') {

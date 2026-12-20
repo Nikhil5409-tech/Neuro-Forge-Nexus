@@ -282,3 +282,48 @@
 @media (max-width: 640px) {
   .delivery-release-form .form-grid { grid-template-columns: 1fr; }
 }
+
+/* Milestone 4 monitoring center */
+.monitoring-screen-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  padding: 0.25rem 0 1rem;
+  border-bottom: 1px solid #e8edf4;
+}
+.monitoring-screen-tabs .monitoring-tab-active {
+  border-color: #7663d5;
+  background: #f0edff;
+  color: #5543b5;
+}
+.monitoring-screen-content {
+  display: grid;
+  gap: 0.8rem;
+  padding: 1.1rem 0.2rem 0.3rem;
+}
+.monitoring-screen-content h3,
+.monitoring-screen-content h4 {
+  margin: 0;
+  color: #1e293b;
+}
+.monitoring-screen-content p {
+  margin: 0;
+  color: #64748b;
+  line-height: 1.6;
+}
+.monitoring-rule-list {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0;
+  padding-left: 1.2rem;
+  color: #475569;
+}
+.monitoring-screen-content .project-task-item {
+  grid-template-columns: minmax(130px, 1.5fr) minmax(90px, auto) minmax(120px, 2fr) auto;
+}
+@media (max-width: 760px) {
+  .monitoring-screen-content .project-task-item {
+    grid-template-columns: 1fr;
+    align-items: start;
+  }
+}

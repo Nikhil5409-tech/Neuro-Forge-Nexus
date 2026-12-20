@@ -1,0 +1,49 @@
+services:
+  blue:
+    image: ${BLUE_IMAGE:?Set BLUE_IMAGE in .env}
+    profiles: ["blue"]
+    restart: unless-stopped
+    environment: &backend-environment
+      PORT: 8080
+      DB_HOST: ${DB_HOST:?Set DB_HOST in .env}
+      DB_PORT: ${DB_PORT:-5432}
+      DB_NAME: ${DB_NAME:?Set DB_NAME in .env}
+      DB_USERNAME: ${DB_USERNAME:?Set DB_USERNAME in .env}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS:-3600000}
+      CORS_ALLOWED_ORIGIN: ${CORS_ALLOWED_ORIGIN:?Set CORS_ALLOWED_ORIGIN in .env}
+      NEUROFORGE_MIGRATIONS_DIR: /app/migrations
+    volumes:
+      - ../../main/database/migrations:/app/migrations:ro
+    expose:
+      - "8080"
+    networks: [delivery]
+
+  green:
+    image: ${GREEN_IMAGE:?Set GREEN_IMAGE in .env}
+    profiles: ["green"]
+    restart: unless-stopped
+    environment: *backend-environment
+    volumes:
+      - ../../main/database/migrations:/app/migrations:ro
+    expose:
+      - "8080"
+    networks: [delivery]
+
+  proxy:
+    image: nginx:1.27-alpine
+    container_name: neuroforge-bluegreen-proxy
+    restart: unless-stopped
+    ports:
+      # Bind the clear-text listener to loopback only; terminate public TLS at the host edge proxy.
+      - "127.0.0.1:${BLUEGREEN_HTTP_PORT:-8088}:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./active:/etc/nginx/active:ro
+    networks: [delivery]
+
+networks:
+  delivery:
+    name: neuroforge-bluegreen

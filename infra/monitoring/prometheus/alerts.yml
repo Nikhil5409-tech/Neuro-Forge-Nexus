@@ -1,0 +1,76 @@
+groups:
+  - name: neuroforge-backend
+    rules:
+      - alert: NeuroForgeBackendTargetDown
+        expr: up{job="neuroforge-backend"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: NeuroForge backend is unreachable
+          description: Prometheus has been unable to scrape the backend for more than two minutes.
+
+      - alert: NeuroForgeHighJvmHeapUsage
+        expr: (jvm_memory_used_bytes{area="heap"} / jvm_memory_max_bytes{area="heap"}) > 0.85
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: JVM heap usage is above 85 percent
+          description: The backend JVM heap has remained above 85 percent for five minutes.
+
+      - alert: NeuroForgeHighHttp5xxRate
+        expr: sum(rate(http_server_requests_seconds_count{status=~"5.."}[5m])) / clamp_min(sum(rate(http_server_requests_seconds_count[5m])), 0.001) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Backend HTTP 5xx rate is above 5 percent
+          description: More than five percent of backend HTTP requests have returned 5xx responses over five minutes.
+
+  - name: neuroforge-host-and-containers
+    rules:
+      - alert: NeuroForgeHighHostCpu
+        expr: 1 - avg by(instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) > 0.85
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Host CPU usage is above 85 percent
+          description: Host CPU usage has remained above 85 percent for ten minutes.
+
+      - alert: NeuroForgeHighHostMemory
+        expr: 1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) > 0.90
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: Host memory usage is above 90 percent
+          description: Available host memory has remained below ten percent for five minutes.
+
+      - alert: NeuroForgeLowHostDisk
+        expr: (node_filesystem_avail_bytes{fstype!~"tmpfs|overlay"} / node_filesystem_size_bytes{fstype!~"tmpfs|overlay"}) < 0.10
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Host filesystem has less than ten percent free space
+          description: A monitored host filesystem has less than ten percent free space.
+
+      - alert: NeuroForgeContainerHighCpu
+        expr: rate(container_cpu_usage_seconds_total{name!=""}[5m]) > 0.85
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: A container is using more than 85 percent of one CPU core
+          description: A monitored container has sustained high CPU usage.
+
+      - alert: NeuroForgeContainerHighMemory
+        expr: (container_memory_working_set_bytes{name!=""} / container_spec_memory_limit_bytes{name!=""}) > 0.90 and container_spec_memory_limit_bytes{name!=""} > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: A container is using more than 90 percent of its memory limit
+          description: A monitored container is close to its configured memory limit.

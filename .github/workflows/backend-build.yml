@@ -57,23 +57,26 @@ jobs:
               --arg triggerEvent "$TRIGGER_EVENT" \
               --arg runUrl "$RUN_URL" \
               --arg startedAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-              '{workflowName:$workflowName,repository:$repository,branch:$branch,commitSha:$commitSha,runId:$runId,runAttempt:$runAttempt,triggerEvent:$triggerEvent,runUrl:$runUrl,startedAt:$startedAt}')"
+              '{workflowName:$workflowName,repository:$repository,branch:$branch,commitSha:$commitSha,runId:$runId,runAttempt:$runAttempt,triggerEvent:$triggerEvent,runUrl:$runUrl,startedAt:$startedAt}')" || echo "::warning::CI start callback failed; build verification will continue."
 
   backend:
     name: Backend - Java 21 / Maven
     if: always()
     needs: record-start
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     timeout-minutes: 20
     defaults:
       run:
         working-directory: main/backend
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Set up Java 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: '21'
@@ -89,16 +92,68 @@ jobs:
         run: mvn --batch-mode --no-transfer-progress clean verify
 
       - name: Build backend Docker image
-        run: docker build --pull -t "neuroforge-nexus-api:${GITHUB_SHA}" -f Dockerfile .
+        run: docker build --pull -t "neuroforge-nexus-api:${GITHUB_SHA}" -f Dockerfile.runtime .
+
+      - name: Set GHCR image name
+        id: image
+        run: echo "name=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/neuroforge-nexus-api" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to GitHub Container Registry
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish backend image to GHCR
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: ./main/backend
+          file: ./main/backend/Dockerfile.runtime
+          push: true
+          tags: |
+            ${{ steps.image.outputs.name }}:${{ github.sha }}
+            ${{ steps.image.outputs.name }}:latest
 
       - name: Upload backend test reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: backend-test-reports
           path: main/backend/target/surefire-reports/
           if-no-files-found: ignore
           retention-days: 14
+
+  infrastructure:
+    name: Monitoring and Blue-Green configuration
+    if: always()
+    needs: record-start
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Validate Docker Compose configurations
+        run: |
+          docker compose --env-file infra/monitoring/.env.example -f infra/monitoring/docker-compose.yml config --quiet
+          docker compose --env-file infra/blue-green/.env.example -f infra/blue-green/docker-compose.yml config --quiet
+
+      - name: Validate deployment shell scripts
+        run: |
+          bash -n infra/blue-green/scripts/deploy-slot.sh
+          bash -n infra/blue-green/scripts/rollback-slot.sh
+
+      - name: Validate dashboard JSON and monitoring YAML
+        run: |
+          python -m json.tool infra/monitoring/grafana/dashboards/neuroforge-overview.json > /dev/null
+          ruby -e 'require "yaml"; ARGV.each { |file| YAML.load_file(file, aliases: true) }; puts "Monitoring YAML syntax OK"' \
+            infra/monitoring/prometheus/prometheus.yml \
+            infra/monitoring/prometheus/alerts.yml \
+            infra/monitoring/alertmanager/alertmanager.yml \
+            infra/monitoring/loki/loki.yml
 
   frontend:
     name: Frontend - Angular / Node.js
@@ -111,10 +166,10 @@ jobs:
         working-directory: main/frontend
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Set up Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
           cache: npm
@@ -131,7 +186,7 @@ jobs:
 
       - name: Upload frontend test output
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: frontend-test-output
           path: main/frontend/frontend-test-output.log
@@ -145,6 +200,7 @@ jobs:
       - record-start
       - backend
       - frontend
+      - infrastructure
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -154,6 +210,7 @@ jobs:
           WEBHOOK_SECRET: ${{ secrets.CICD_WEBHOOK_SECRET }}
           BACKEND_RESULT: ${{ needs.backend.result }}
           FRONTEND_RESULT: ${{ needs.frontend.result }}
+          INFRASTRUCTURE_RESULT: ${{ needs.infrastructure.result }}
           REPOSITORY: ${{ github.repository }}
           RUN_ID: ${{ github.run_id }}
           RUN_ATTEMPT: ${{ github.run_attempt }}
@@ -163,15 +220,15 @@ jobs:
             exit 0
           fi
 
-          if [ "$BACKEND_RESULT" = "success" ] && [ "$FRONTEND_RESULT" = "success" ]; then
+          if [ "$BACKEND_RESULT" = "success" ] && [ "$FRONTEND_RESULT" = "success" ] && [ "$INFRASTRUCTURE_RESULT" = "success" ]; then
             BUILD_STATUS="SUCCESS"
             ERROR_SUMMARY=""
-          elif [ "$BACKEND_RESULT" = "cancelled" ] || [ "$FRONTEND_RESULT" = "cancelled" ]; then
+          elif [ "$BACKEND_RESULT" = "cancelled" ] || [ "$FRONTEND_RESULT" = "cancelled" ] || [ "$INFRASTRUCTURE_RESULT" = "cancelled" ]; then
             BUILD_STATUS="CANCELLED"
-            ERROR_SUMMARY="Backend: $BACKEND_RESULT; Frontend: $FRONTEND_RESULT"
+            ERROR_SUMMARY="Backend: $BACKEND_RESULT; Frontend: $FRONTEND_RESULT; Infrastructure: $INFRASTRUCTURE_RESULT"
           else
             BUILD_STATUS="FAILURE"
-            ERROR_SUMMARY="Backend: $BACKEND_RESULT; Frontend: $FRONTEND_RESULT"
+            ERROR_SUMMARY="Backend: $BACKEND_RESULT; Frontend: $FRONTEND_RESULT; Infrastructure: $INFRASTRUCTURE_RESULT"
           fi
 
           curl --fail-with-body --silent --show-error \
@@ -187,4 +244,4 @@ jobs:
               --arg status "$BUILD_STATUS" \
               --arg completedAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
               --arg errorSummary "$ERROR_SUMMARY" \
-              '{repository:$repository,runId:$runId,runAttempt:$runAttempt,status:$status,completedAt:$completedAt,errorSummary:$errorSummary}')"
+              '{repository:$repository,runId:$runId,runAttempt:$runAttempt,status:$status,completedAt:$completedAt,errorSummary:$errorSummary}')" || echo "::warning::CI completion callback failed; build verification will continue."
