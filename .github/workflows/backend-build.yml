@@ -92,7 +92,7 @@ jobs:
         run: mvn --batch-mode --no-transfer-progress clean verify
 
       - name: Build backend Docker image
-        run: docker build --pull -t "neuroforge-nexus-api:${GITHUB_SHA}" -f Dockerfile .
+        run: docker build --pull -t "neuroforge-nexus-api:${GITHUB_SHA}" -f Dockerfile.runtime .
 
       - name: Set GHCR image name
         id: image
@@ -111,7 +111,7 @@ jobs:
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: ./main/backend
-          file: ./main/backend/Dockerfile
+          file: ./main/backend/Dockerfile.runtime
           push: true
           tags: |
             ${{ steps.image.outputs.name }}:${{ github.sha }}
