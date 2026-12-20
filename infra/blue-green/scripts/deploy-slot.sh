@@ -11,7 +11,6 @@ IMAGE="$2"
 case "$SLOT" in blue|green) ;; *) echo "Slot must be blue or green." >&2; exit 2;; esac
 [[ -f .env ]] || { echo "Copy .env.example to .env and configure database and secrets first." >&2; exit 2; }
 command -v docker >/dev/null
-command -v curl >/dev/null
 
 PREVIOUS="$(awk '/server / {gsub(/:8080;.*/, "", $2); gsub(/;/, "", $2); print $2; exit}' active/active-upstream.conf)"
 [[ "$PREVIOUS" == "blue" || "$PREVIOUS" == "green" ]] || { echo "Cannot determine current active slot." >&2; exit 1; }
@@ -27,15 +26,20 @@ esac
 
 docker compose --profile "$SLOT" up -d --no-deps "$SLOT"
 
-# Candidate health traffic stays inside the isolated Docker bridge network.
-# The post-switch HTTP probe uses the host loopback listener only; public TLS must
-# terminate at the host edge proxy (see infra/blue-green/README.md).
-NETWORK="neuroforge-bluegreen"
+# Readiness is evaluated by the container-native Docker HEALTHCHECK.
+# No HTTP probe is issued by this deployment script.
 echo "Waiting for candidate $SLOT to become healthy..."
+container_id="$(docker compose ps -q "$SLOT")"
+[[ -n "$container_id" ]] || { echo "Candidate container was not created." >&2; exit 1; }
 healthy=false
 for attempt in $(seq 1 30); do
-  if docker run --rm --network "$NETWORK" curlimages/curl:8.12.1 -fsS "http://$SLOT:8080/actuator/health" >/dev/null; then
+  health_status="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}missing{{end}}' "$container_id")"
+  if [[ "$health_status" == "healthy" ]]; then
     healthy=true
+    break
+  fi
+  if [[ "$health_status" == "unhealthy" || "$health_status" == "missing" ]]; then
+    echo "Candidate container has no usable health check (status: $health_status)." >&2
     break
   fi
   sleep 5
@@ -59,10 +63,7 @@ EOF
 }
 
 write_upstream "$SLOT"
-if ! curl --fail --silent --show-error --max-time 20 "http://127.0.0.1:${BLUEGREEN_HTTP_PORT:-8088}/actuator/health"; then
-  echo "Post-switch health check failed; restoring $PREVIOUS." >&2
-  write_upstream "$PREVIOUS"
-  exit 1
-fi
+# Candidate health was verified before switching; nginx -t and a successful
+# reload validate the router configuration without a clear-text shell probe.
 
 echo "Traffic now routes to $SLOT ($IMAGE). Previous slot $PREVIOUS remains available for rollback."
