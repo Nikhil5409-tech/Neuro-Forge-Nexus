@@ -7,7 +7,7 @@ This is a two-slot deployment pattern for a Docker host with an Nginx traffic ro
 - A Linux Docker host with Docker Compose v2, curl, and access to both published backend images.
 - A PostgreSQL database reachable privately from both slots.
 - Two independently tagged images (blue and green). The CI workflow publishes backend images to GitHub Container Registry on pushes to master, tagged with the commit SHA and latest. A self-hosted deployment host must authenticate to GHCR and pull the intended immutable SHA tag.
-- A private network and TLS termination in front of Nginx for production. Do not expose the example HTTP listener directly to the public internet.
+- A private network and TLS termination in front of Nginx for production. The Compose listener binds to 127.0.0.1 only; place a host-level TLS reverse proxy in front of it and proxy to 127.0.0.1:8088. Never publish the clear-text listener on a public interface.
 
 ## Configure
 
@@ -17,7 +17,7 @@ This is a two-slot deployment pattern for a Docker host with an Nginx traffic ro
 
    docker compose --profile blue up -d blue proxy
 
-4. Confirm the initial route: curl http://localhost:8088/actuator/health.
+4. Confirm the initial route locally: curl http://127.0.0.1:8088/actuator/health. This loopback-only probe is not the public client endpoint.
 
 ## Deploy
 
@@ -25,7 +25,7 @@ From this directory, run:
 
     bash scripts/deploy-slot.sh green ghcr.io/nikhil5409-tech/neuroforge-nexus-api:<commit-sha>
 
-The script starts only the candidate slot, checks its actuator health through the private Compose network, switches Nginx upstream, validates the public proxy health, and restores the previous slot if post-switch validation fails. The previous slot remains running for rollback.
+The script starts only the candidate slot, checks its actuator health through the isolated Compose bridge, switches Nginx upstream, validates the loopback-only proxy listener, and restores the previous slot if post-switch validation fails. These HTTP probes are intentionally limited to the private Docker bridge or host loopback. Public access must use TLS at the host edge proxy. The previous slot remains running for rollback.
 
 For the next release, deploy to blue with a new image tag.
 
