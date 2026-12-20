@@ -25,7 +25,7 @@ From this directory, run:
 
     bash scripts/deploy-slot.sh green ghcr.io/nikhil5409-tech/neuroforge-nexus-api:<commit-sha>
 
-The script starts only the candidate slot, checks its actuator health through the isolated Compose bridge, switches Nginx upstream, validates the loopback-only proxy listener, and restores the previous slot if post-switch validation fails. These HTTP probes are intentionally limited to the private Docker bridge or host loopback. Public access must use TLS at the host edge proxy. The previous slot remains running for rollback.
+The backend image defines a Docker HEALTHCHECK for the local Actuator health endpoint. The deployment script waits for the candidate container to report `healthy` through Docker's container metadata before switching the Nginx upstream. It then validates the Nginx configuration and reloads the proxy. The script itself does not send clear-text HTTP probes. Public access must use TLS at the host edge proxy. The previous slot remains running for rollback.
 
 For the next release, deploy to blue with a new image tag.
 
@@ -37,7 +37,7 @@ or
 
     ./scripts/rollback-slot.sh green
 
-The rollback script refuses to route traffic to a slot that fails its health check.
+The rollback script reads the target container's Docker HEALTHCHECK status and refuses to route traffic unless it reports `healthy`.
 
 ## Database compatibility
 
