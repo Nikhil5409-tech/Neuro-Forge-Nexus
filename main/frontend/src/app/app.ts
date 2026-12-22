@@ -447,6 +447,7 @@ export class App implements OnInit {
     }
     if (view === 'Build status') this.loadBuilds();
     if (view === 'Delivery' || view === 'Monitoring') this.loadDelivery();
+    if (view === 'Monitoring') this.loadBuilds();
     if (view === 'Code quality') this.loadSonarQuality();
     if (view === 'Team') this.loadTeamAssignments();
     if (view === 'Bug reports') {
@@ -465,6 +466,11 @@ export class App implements OnInit {
 
   refreshDelivery(): void {
     this.loadDelivery();
+  }
+
+  refreshMonitoring(): void {
+    this.loadDelivery();
+    this.loadBuilds();
   }
 
   selectMonitoringScreen(screen: string): void {
@@ -487,6 +493,61 @@ export class App implements OnInit {
 
   get projectStages(): DeliveryRecord[] {
     return this.selectedProjectDelivery.filter(record => record.kind === 'STAGE');
+  }
+
+  get monitoringBuilds(): BuildRecord[] {
+    const repositories = new Set(this.projects.filter(project => !this.selectedBuildProjectId || project.id === this.selectedBuildProjectId)
+      .map(project => this.normalizeRepository(project.repositoryUrl ?? '')).filter(Boolean));
+    return this.builds.filter(build => repositories.has(this.normalizeRepository(build.repository)));
+  }
+
+  get monitoringBuildSuccessCount(): number {
+    return this.monitoringBuilds.filter(build => build.status === 'SUCCESS').length;
+  }
+
+  get monitoringBuildSuccessRate(): number | null {
+    return this.monitoringBuilds.length
+      ? Math.round((this.monitoringBuildSuccessCount / this.monitoringBuilds.length) * 100)
+      : null;
+  }
+
+  get monitoringDeploymentSuccessCount(): number {
+    return this.projectDeployments.filter(record => record.status === 'SUCCESS').length;
+  }
+
+  get monitoringDeploymentSuccessRate(): number | null {
+    return this.projectDeployments.length
+      ? Math.round((this.monitoringDeploymentSuccessCount / this.projectDeployments.length) * 100)
+      : null;
+  }
+
+  get monitoringReleaseCount30d(): number {
+    const cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
+    return this.projectReleases.filter(record => new Date(record.createdAt).getTime() >= cutoff).length;
+  }
+
+  get monitoringRollbackRecords(): DeliveryRecord[] {
+    return this.selectedProjectDelivery.filter(record => record.kind === 'ROLLBACK');
+  }
+
+  get monitoringRollbackCompletedCount(): number {
+    return this.monitoringRollbackRecords.filter(record => record.status === 'SUCCESS').length;
+  }
+
+  get monitoringRollbackFailedCount(): number {
+    return this.monitoringRollbackRecords.filter(record => record.status === 'FAILURE').length;
+  }
+
+  get monitoringConfiguredAlertRuleCount(): number {
+    return 5;
+  }
+
+  get monitoringLatestBuild(): BuildRecord | null {
+    return [...this.monitoringBuilds].sort((a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime())[0] ?? null;
+  }
+
+  get monitoringLatestDeployment(): DeliveryRecord | null {
+    return [...this.projectDeployments].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0] ?? null;
   }
 
   deploySelectedProject(): void {
