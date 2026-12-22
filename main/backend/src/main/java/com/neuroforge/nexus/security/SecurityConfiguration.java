@@ -214,6 +214,9 @@ public class SecurityConfiguration {
                 new UrlBasedCorsConfigurationSource();
 
         source.registerCorsConfiguration("/api/**", configuration);
+        // Allow the deployed Angular dashboard to read the public, status-only
+        // Actuator health endpoint from the configured frontend origin.
+        source.registerCorsConfiguration("/actuator/**", configuration);
 
         return source;
     }
