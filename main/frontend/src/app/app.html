@@ -360,7 +360,29 @@
           @if (activeView === 'Monitoring') {
             <section class="page-heading">
               <div><div class="section-kicker">OPERATIONS &amp; OBSERVABILITY</div><h1>Monitoring center</h1><p>Check backend availability and review the configured metrics, alerts, logs and deployment safeguards.</p></div>
-              <button class="button button-secondary" type="button" [disabled]="deliveryLoading || backendHealthLoading" (click)="refreshDelivery()">Refresh monitoring</button>
+              <button class="button button-secondary" type="button" [disabled]="deliveryLoading || backendHealthLoading" (click)="refreshMonitoring()">Refresh monitoring</button>
+            </section>
+          }
+          @if (activeView === 'Monitoring') {
+            <section class="monitoring-overview-grid" aria-label="Monitoring overview">
+              <article class="monitoring-overview-panel">
+                <div class="monitoring-overview-heading"><div><span>LOCAL DELIVERY STATUS</span><small>Based on recorded project executions</small></div><span class="monitoring-live-indicator"><i></i> LIVE DATA</span></div>
+                <div class="monitoring-kpi-grid">
+                  <div class="monitoring-kpi"><span>Pipeline success</span><strong>{{ monitoringBuildSuccessRate === null ? '—' : monitoringBuildSuccessRate + '%' }}</strong><small>{{ monitoringBuildSuccessCount }}/{{ monitoringBuilds.length }} successful runs</small></div>
+                  <div class="monitoring-kpi"><span>Backend service</span><strong class="monitoring-kpi-status" [class.is-up]="backendHealthStatus === 'UP'">{{ backendHealthLoading ? 'Checking' : backendHealthStatus }}</strong><small>{{ backendHealthCheckedAt ? 'Checked ' + dateLabel(backendHealthCheckedAt.toISOString()) : 'Not checked yet' }}</small></div>
+                  <div class="monitoring-kpi"><span>Deploy success</span><strong>{{ monitoringDeploymentSuccessRate === null ? '—' : monitoringDeploymentSuccessRate + '%' }}</strong><small>{{ monitoringDeploymentSuccessCount }}/{{ projectDeployments.length }} successful deploys</small></div>
+                </div>
+                <p class="monitoring-scope-note">Scope: accessible projects and recorded GitHub Actions / Render events. Pending and running jobs are not counted as completed.</p>
+              </article>
+              <article class="monitoring-overview-panel">
+                <div class="monitoring-overview-heading"><div><span>RELEASE &amp; RELIABILITY</span><small>Actual records compared with milestone targets</small></div></div>
+                <div class="monitoring-kpi-grid">
+                  <div class="monitoring-kpi"><span>Releases (30d)</span><strong>{{ monitoringReleaseCount30d }}</strong><small>Recorded release events</small></div>
+                  <div class="monitoring-kpi"><span>Uptime</span><strong>—</strong><small>Requires continuous uptime probe</small></div>
+                  <div class="monitoring-kpi"><span>MTTR</span><strong>—</strong><small>Requires incident and recovery timestamps</small></div>
+                </div>
+                <p class="monitoring-scope-note">Targets are not presented as measured results. Uptime and MTTR are unavailable until their data sources are connected.</p>
+              </article>
             </section>
           }
           <section class="panel full-panel monitoring-center">
@@ -372,10 +394,17 @@
             </nav>
             @if (selectedMonitoringScreen === 'Resource Monitoring') {
               <div class="monitoring-screen-content">
-                <h3>Host and container resources</h3>
-                <p>When the self-hosted monitoring stack is running, Prometheus collects host CPU, memory and filesystem metrics through Node Exporter, and per-container CPU and memory through cAdvisor. Grafana then displays live measurements; this page does not invent values when exporters are unavailable.</p>
-                <a class="repository-link" href="http://localhost:3000/d/neuroforge-overview/neuroforge-nexus-backend-overview" target="_blank" rel="noopener noreferrer">Open resource dashboard ↗</a>
-                <p class="inline-empty">Host-level metrics require the self-hosted Linux Docker monitoring stack. They are not automatically available for Render-hosted services.</p>
+                <div class="monitoring-section-heading"><div><h3>Resource monitoring</h3><p>Prometheus / Grafana telemetry connection</p></div><span class="monitoring-connection-pill is-pending">NOT CONNECTED</span></div>
+                <div class="monitoring-resource-grid">
+                  <article class="monitoring-resource-card"><span>CPU usage</span><strong>—</strong><small>Backend process / host</small></article>
+                  <article class="monitoring-resource-card"><span>Memory (RSS)</span><strong>—</strong><small>Backend process</small></article>
+                  <article class="monitoring-resource-card"><span>Host RAM used</span><strong>—</strong><small>Node Exporter</small></article>
+                  <article class="monitoring-resource-card"><span>Average latency</span><strong>—</strong><small>HTTP request metrics</small></article>
+                  <article class="monitoring-resource-card"><span>Error rate</span><strong>—</strong><small>HTTP 5xx ratio</small></article>
+                </div>
+                <div class="monitoring-empty-chart"><strong>Resource trends will appear here</strong><span>Live time-series data is not available from the Render-hosted service yet.</span></div>
+                <a class="repository-link" href="http://localhost:3000/d/neuroforge-overview/neuroforge-nexus-backend-overview" target="_blank" rel="noopener noreferrer">Open Grafana resource dashboard ↗</a>
+                <p class="inline-empty">Host and container metrics require the self-hosted Docker monitoring stack. Render does not expose host-level Node Exporter or cAdvisor metrics through this application.</p>
               </div>
             }
             @if (selectedMonitoringScreen === 'Deployment Tracking') {
@@ -390,12 +419,13 @@
             }
             @if (selectedMonitoringScreen === 'Alert Management') {
               <div class="monitoring-screen-content">
-                <h3>Alert rules and notifications</h3>
+                <div class="monitoring-section-heading"><div><h3>Alert rules and notifications</h3><p>{{ monitoringConfiguredAlertRuleCount }} Prometheus rules defined in the monitoring configuration</p></div><span class="monitoring-connection-pill is-pending">LIVE STATE UNAVAILABLE</span></div>
+                <div class="monitoring-alert-summary"><strong>—</strong><span>Open alerts</span><small>Alertmanager is not connected to this dashboard</small></div>
                 <ul class="monitoring-rule-list">
                   <li>Backend scrape target unavailable</li><li>JVM heap usage above 85%</li><li>HTTP 5xx rate above 5%</li><li>Host CPU, memory and disk thresholds</li><li>Container CPU and memory thresholds</li>
                 </ul>
                 <a class="repository-link" href="http://localhost:9093" target="_blank" rel="noopener noreferrer">Open Alertmanager ↗</a>
-                <p class="inline-empty">Configure a private Alertmanager-compatible webhook URL in infra/monitoring/.env to deliver firing and resolved alerts. Alertmanager must be running on the monitoring host.</p>
+                <p class="inline-empty">Rules are configured in the repository. Live firing/resolved counts and webhook delivery require a running Prometheus + Alertmanager stack and a private webhook receiver.</p>
               </div>
             }
             @if (selectedMonitoringScreen === 'Log Analysis') {
@@ -409,6 +439,12 @@
             @if (selectedMonitoringScreen === 'Rollback Validation') {
               <div class="monitoring-screen-content">
                 <h3>Rollback history and validation</h3>
+                <div class="monitoring-resource-grid monitoring-rollback-grid">
+                  <article class="monitoring-resource-card"><span>Total rollback requests</span><strong>{{ monitoringRollbackRecords.length }}</strong><small>Recorded requests</small></article>
+                  <article class="monitoring-resource-card"><span>Completed</span><strong>{{ monitoringRollbackCompletedCount }}</strong><small>Successful provider status</small></article>
+                  <article class="monitoring-resource-card"><span>Failed</span><strong>{{ monitoringRollbackFailedCount }}</strong><small>Failed provider status</small></article>
+                  <article class="monitoring-resource-card"><span>MTTR (actual)</span><strong>—</strong><small>Recovery duration not recorded</small></article>
+                </div>
                 @if (selectedProjectDelivery.filter(record => record.kind === 'ROLLBACK').length) {
                   <div class="project-card-list">@for (record of selectedProjectDelivery.filter(item => item.kind === 'ROLLBACK'); track record.id) {
                     <article class="project-task-item"><strong>{{ record.version || 'Rollback request' }}</strong><span>{{ record.status }}</span><small>{{ record.message || 'No validation details reported' }}</small><span>{{ dateLabel(record.createdAt) }}</span></article>

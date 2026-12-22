@@ -327,3 +327,40 @@
     align-items: start;
   }
 }
+
+
+/* Milestone 4 observability overview */
+.monitoring-overview-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:0 0 18px}
+.monitoring-overview-panel{min-width:0;padding:18px;border:1px solid #e8eaf1;border-radius:16px;background:#fff;box-shadow:0 8px 24px rgba(34,42,70,.035)}
+.monitoring-overview-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:15px}
+.monitoring-overview-heading>div{display:grid;gap:4px}
+.monitoring-overview-heading>div>span{font-size:11px;font-weight:800;letter-spacing:.09em;color:#6555bd}
+.monitoring-overview-heading small{font-size:11px;color:#8b90a0}
+.monitoring-live-indicator{display:inline-flex;align-items:center;gap:6px;color:#26966e;font-size:10px;font-weight:750;white-space:nowrap}
+.monitoring-live-indicator i{width:7px;height:7px;border-radius:50%;background:#35b987;box-shadow:0 0 0 3px #e5f8f0}
+.monitoring-kpi-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.monitoring-kpi{display:grid;align-content:start;gap:7px;min-width:0;padding:13px;border:1px solid #e9ebf2;border-radius:12px;background:#fcfcfe}
+.monitoring-kpi>span,.monitoring-resource-card>span{font-size:11px;color:#7d8291}
+.monitoring-kpi>strong{font-size:25px;line-height:1.15;color:#20283a;overflow-wrap:anywhere}
+.monitoring-kpi>small,.monitoring-resource-card>small{font-size:10px;color:#9297a5;line-height:1.4}
+.monitoring-kpi .monitoring-kpi-status{font-size:18px;color:#a17b32}
+.monitoring-kpi .monitoring-kpi-status.is-up{color:#229a70}
+.monitoring-scope-note{margin:12px 0 0;color:#9297a5;font-size:10px;line-height:1.5}
+.monitoring-section-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.monitoring-section-heading h3{margin:0}
+.monitoring-section-heading p{margin:4px 0 0;font-size:12px}
+.monitoring-connection-pill{display:inline-flex;padding:5px 9px;border-radius:99px;font-size:10px;font-weight:800;white-space:nowrap}
+.monitoring-connection-pill.is-pending{background:#fff6e6;color:#a56c16}
+.monitoring-resource-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.monitoring-resource-card{display:grid;align-content:start;gap:8px;min-width:0;padding:15px;border:1px solid #e9ebf2;border-radius:12px;background:#fff}
+.monitoring-resource-card>strong{font-size:25px;line-height:1.1;color:#20283a}
+.monitoring-empty-chart{display:grid;gap:6px;min-height:100px;align-content:center;padding:20px;border:1px dashed #dfe3ed;border-radius:12px;background:linear-gradient(180deg,#fbfbfe,#fff);text-align:center}
+.monitoring-empty-chart strong{font-size:13px;color:#4b5568}
+.monitoring-empty-chart span{font-size:11px;color:#8b90a0}
+.monitoring-alert-summary{display:flex;align-items:center;gap:12px;padding:13px 15px;border:1px solid #e9ebf2;border-radius:12px;background:#fbfcfe}
+.monitoring-alert-summary strong{font-size:25px;color:#7a8291}
+.monitoring-alert-summary span{font-size:13px;font-weight:700;color:#394256}
+.monitoring-alert-summary small{margin-left:auto;color:#8b90a0;font-size:10px}
+.monitoring-rollback-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:900px){.monitoring-overview-grid{grid-template-columns:1fr}.monitoring-resource-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:600px){.monitoring-kpi-grid{grid-template-columns:1fr}.monitoring-resource-grid,.monitoring-rollback-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.monitoring-overview-panel{padding:14px}.monitoring-alert-summary{align-items:flex-start;flex-wrap:wrap}.monitoring-alert-summary small{width:100%;margin-left:0}}
