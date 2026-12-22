@@ -429,7 +429,7 @@
             </section>
           }
           <section class="panel full-panel monitoring-center">
-            <div class="panel-heading"><div><h2>{{ activeView === 'Monitoring' ? 'Monitoring center' : 'Release &amp; monitoring center' }}</h2><p>Six operational views for service health, resources, deployments, alerts, logs and rollback checks.</p></div></div>
+            <div class="panel-heading"><div><h2>{{ activeView === 'Monitoring' ? 'Monitoring center' : 'Release and monitoring center' }}</h2><p>Six operational views for service health, resources, deployments, alerts, logs and rollback checks.</p></div></div>
             <nav class="monitoring-screen-tabs" aria-label="Monitoring screens">
               @for (screen of monitoringScreens; track screen) {
                 <button type="button" class="button button-secondary button-small" [class.monitoring-tab-active]="selectedMonitoringScreen === screen" (click)="selectMonitoringScreen(screen)">{{ screen }}</button>
