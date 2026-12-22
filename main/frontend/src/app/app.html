@@ -291,6 +291,8 @@
         }
 
         @if (activeView === 'Delivery' || activeView === 'Monitoring') {
+          @if (activeView === 'Delivery') {
+
           <section class="page-heading">
             <div><div class="section-kicker">CONTINUOUS DELIVERY</div><h1>Deployments &amp; releases</h1><p>Review deployment telemetry, successful releases and rollback requests for your projects.</p></div>
             <button class="button button-secondary" type="button" [disabled]="deliveryLoading" (click)="refreshDelivery()">{{ deliveryLoading ? 'Refreshing…' : 'Refresh delivery' }}</button>
@@ -426,6 +428,7 @@
               <button class="button button-secondary" type="button" [disabled]="deliveryLoading || backendHealthLoading" (click)="refreshDelivery()">Refresh monitoring</button>
             </section>
           }
+                    }
           <section class="panel full-panel monitoring-center">
             <div class="panel-heading"><div><h2>Release &amp; monitoring center</h2><p>Six operational views for service health, resources, deployments, alerts, logs and rollback checks.</p></div></div>
             <nav class="monitoring-screen-tabs" aria-label="Monitoring screens">
