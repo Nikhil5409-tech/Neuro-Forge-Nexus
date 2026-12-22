@@ -428,9 +428,8 @@
               <button class="button button-secondary" type="button" [disabled]="deliveryLoading || backendHealthLoading" (click)="refreshDelivery()">Refresh monitoring</button>
             </section>
           }
-                    }
           <section class="panel full-panel monitoring-center">
-            <div class="panel-heading"><div><h2>Release &amp; monitoring center</h2><p>Six operational views for service health, resources, deployments, alerts, logs and rollback checks.</p></div></div>
+            <div class="panel-heading"><div><h2>{{ activeView === 'Monitoring' ? 'Monitoring center' : 'Release &amp; monitoring center' }}</h2><p>Six operational views for service health, resources, deployments, alerts, logs and rollback checks.</p></div></div>
             <nav class="monitoring-screen-tabs" aria-label="Monitoring screens">
               @for (screen of monitoringScreens; track screen) {
                 <button type="button" class="button button-secondary button-small" [class.monitoring-tab-active]="selectedMonitoringScreen === screen" (click)="selectMonitoringScreen(screen)">{{ screen }}</button>
@@ -439,7 +438,7 @@
             @if (selectedMonitoringScreen === 'Resource Monitoring') {
               <div class="monitoring-screen-content">
                 <h3>Host and container resources</h3>
-                <p>Prometheus collects host CPU, memory and filesystem metrics through Node Exporter, and per-container CPU and memory through cAdvisor. Grafana displays the live measurements; this page does not invent values when exporters are unavailable.</p>
+                <p>When the self-hosted monitoring stack is running, Prometheus collects host CPU, memory and filesystem metrics through Node Exporter, and per-container CPU and memory through cAdvisor. Grafana then displays live measurements; this page does not invent values when exporters are unavailable.</p>
                 <a class="repository-link" href="http://localhost:3000/d/neuroforge-overview/neuroforge-nexus-backend-overview" target="_blank" rel="noopener noreferrer">Open resource dashboard ↗</a>
                 <p class="inline-empty">Host-level metrics require the self-hosted Linux Docker monitoring stack. They are not automatically available for Render-hosted services.</p>
               </div>
