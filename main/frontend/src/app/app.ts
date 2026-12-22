@@ -146,6 +146,7 @@ export class App implements OnInit {
     { label: 'My tasks', icon: '↗', roles: ['DEVELOPER'] },
     { label: 'Sprints', icon: '◷', roles: ['ADMIN', 'PROJECT_MANAGER', 'DEVELOPER'] },
     { label: 'Build status', icon: '⚙', roles: ['ADMIN', 'DEVOPS_ENGINEER'] },
+    { label: 'Monitoring', icon: '◉', roles: ['ADMIN', 'DEVOPS_ENGINEER'] },
     { label: 'Code quality', icon: '◈', roles: ['ADMIN', 'PROJECT_MANAGER', 'DEVELOPER', 'TESTER', 'DEVOPS_ENGINEER'] },
     { label: 'Delivery', icon: '⇧', roles: ['ADMIN', 'PROJECT_MANAGER', 'DEVELOPER', 'TESTER', 'DEVOPS_ENGINEER'] },
     { label: 'Notifications', icon: '♧', roles: ['ADMIN', 'PROJECT_MANAGER', 'DEVELOPER', 'TESTER', 'DEVOPS_ENGINEER'] },
@@ -445,7 +446,7 @@ export class App implements OnInit {
       if (this.selectedTestCaseProjectId) this.loadTestCases(this.selectedTestCaseProjectId);
     }
     if (view === 'Build status') this.loadBuilds();
-    if (view === 'Delivery') this.loadDelivery();
+    if (view === 'Delivery' || view === 'Monitoring') this.loadDelivery();
     if (view === 'Code quality') this.loadSonarQuality();
     if (view === 'Team') this.loadTeamAssignments();
     if (view === 'Bug reports') {

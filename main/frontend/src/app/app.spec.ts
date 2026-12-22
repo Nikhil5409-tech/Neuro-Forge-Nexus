@@ -555,4 +555,23 @@ describe('App', () => {
 
     http.verify();
   });
+  it('shows the dedicated monitoring navigation item to DevOps engineers', () => {
+    const fixture = TestBed.createComponent(App);
+    const component = fixture.componentInstance;
+    component.authenticated = true;
+    component.currentUser = {
+      id: 'devops-id',
+      fullName: 'DevOps Engineer',
+      email: 'devops@example.test',
+      role: 'DEVOPS_ENGINEER',
+      status: 'APPROVED',
+      skills: [],
+      createdAt: new Date().toISOString(),
+    };
+
+    fixture.detectChanges();
+
+    expect(findNavigationButton(fixture, 'Monitoring')).toBeTruthy();
+  });
+
 });
