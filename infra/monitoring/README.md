@@ -30,6 +30,10 @@ If ALERT_WEBHOOK_URL is empty, Alertmanager starts with a no-op receiver: firing
 
 The host and container exporters are internal to the Compose network and are not published on host ports. The Docker socket is mounted only into a restricted socket-proxy container with write methods disabled; Alloy connects to that proxy and does not receive the raw socket. The socket proxy still has privileged visibility into Docker metadata, so run this stack only on a trusted Docker host. Grafana, Prometheus and Alertmanager bind to localhost by default; use a private authenticated reverse proxy if remote access is required.
 
+## Windows Docker Desktop note
+
+The Node Exporter host-root bind mount intentionally uses read-only mode without `rslave` propagation (`/:/host:ro`). This avoids Docker Desktop/WSL2 mount-propagation startup errors. On Windows, Node Exporter and cAdvisor report the Linux VM/container environment provided by Docker Desktop; they should not be presented as complete native Windows host telemetry.
+
 ## Hosted services and limitations
 
 This Compose profile targets a self-hosted Linux Docker host. Node Exporter and cAdvisor do not automatically expose Render host/container metrics. Alloy collects Docker container logs from the local host; it does not automatically retrieve Render logs. Use Render-supported telemetry/log export or a secured forwarding agent for those services.
