@@ -46,7 +46,7 @@ services:
       - --path.procfs=/host/proc
       - --path.sysfs=/host/sys
     volumes:
-      - /:/host:ro,rslave
+      - /:/host:ro
       - /proc:/host/proc:ro
       - /sys:/host/sys:ro
     expose:
