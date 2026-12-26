@@ -56,6 +56,10 @@ app:
     # JSON object: {"owner/repository":"srv-..."}
     service-ids: ${RENDER_SERVICE_IDS:}
 
+  monitoring:
+    # Dedicated token for remote Prometheus scrapers; leave unset to disable token access.
+    prometheus-token: ${PROMETHEUS_METRICS_TOKEN:}
+
 
 # Milestone 4 observability endpoints. Metrics are exposed for Prometheus scraping.
 management:
@@ -75,7 +79,3 @@ management:
     metrics:
       export:
         enabled: true
-
-  monitoring:
-    # Dedicated token for remote Prometheus scrapers; leave unset to disable token access.
-    prometheus-token: ${PROMETHEUS_METRICS_TOKEN:}
