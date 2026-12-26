@@ -1,2 +1,2 @@
 .env
-/render_metrics_token
+/secrets/render_metrics_token
