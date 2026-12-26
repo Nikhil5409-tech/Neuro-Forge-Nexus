@@ -27,7 +27,7 @@
       },
       "targets": [
         {
-          "expr": "up{job=\"neuroforge-backend\"}",
+          "expr": "up{job=\"neuroforge-render-backend\"}",
           "legendFormat": "Backend up"
         }
       ]
