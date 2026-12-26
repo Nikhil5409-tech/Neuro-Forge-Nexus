@@ -8,6 +8,17 @@ The default Spring profile exposes only minimal health and info endpoints. Prome
 
 For a local development backend, use the existing backend environment and set SPRING_PROFILES_ACTIVE=monitoring. The scrape target defaults to host.docker.internal:8080 in prometheus/prometheus.yml.
 
+## Secure Render backend metrics
+
+The stack includes a separate HTTPS scrape job for the deployed Render backend. The endpoint is protected by a dedicated bearer token; it is not made public.
+
+1. In the Render backend service, set `SPRING_PROFILES_ACTIVE=monitoring` so Spring exposes the Prometheus actuator endpoint, and add `PROMETHEUS_METRICS_TOKEN` with a long, randomly generated secret (at least 32 bytes of randomness). Keep it private and do not commit it.
+2. Create `infra/monitoring/secrets/render_metrics_token` locally and put the exact same token in that file as a single line. Do not add quotes or a `Bearer ` prefix. The file is git-ignored.
+3. Redeploy the backend on Render after setting the environment variable.
+4. Restart the local monitoring stack after the backend deploys. Prometheus reads the token file for authenticated scrapes.
+
+The original `neuroforge-backend` job remains for a local Spring Boot backend at `host.docker.internal:8080`. The `neuroforge-render-backend` job independently scrapes the hosted Render service over HTTPS.
+
 ## Start
 
 1. Copy .env.example to .env.
