@@ -56,6 +56,7 @@ app:
     # JSON object: {"owner/repository":"srv-..."}
     service-ids: ${RENDER_SERVICE_IDS:}
 
+
 # Milestone 4 observability endpoints. Metrics are exposed for Prometheus scraping.
 management:
   endpoints:
