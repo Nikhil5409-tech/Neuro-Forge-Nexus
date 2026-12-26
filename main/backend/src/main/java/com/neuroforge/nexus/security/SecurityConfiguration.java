@@ -58,8 +58,8 @@ public class SecurityConfiguration {
 
                         .requestMatchers("/api/auth/**").permitAll()
 
-                        // Health is public but returns status only. Prometheus is opt-in and
-                        // limited to private Docker/monitoring network addresses.
+                        // Health is public but returns status only. Prometheus requires either the
+                        // dedicated bearer token or a trusted private Docker monitoring address.
                         .requestMatchers("/actuator/health", "/actuator/health/**")
                         .permitAll()
                         .requestMatchers("/actuator/prometheus")
