@@ -15,12 +15,15 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.access.expression.WebExpressionAuthorizationManager;
+import org.springframework.security.authorization.AuthorizationDecision;
+import org.springframework.security.web.util.matcher.IpAddressMatcher;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.List;
 import java.util.Map;
 
@@ -32,7 +35,8 @@ public class SecurityConfiguration {
     SecurityFilterChain securityFilterChain(
             HttpSecurity http,
             JwtAuthenticationFilter jwtFilter,
-            ObjectMapper objectMapper
+            ObjectMapper objectMapper,
+            @Value("${app.monitoring.prometheus-token:}") String prometheusMetricsToken
     ) throws Exception {
 
         http
@@ -59,7 +63,20 @@ public class SecurityConfiguration {
                         .requestMatchers("/actuator/health", "/actuator/health/**")
                         .permitAll()
                         .requestMatchers("/actuator/prometheus")
-                        .access(new WebExpressionAuthorizationManager("hasIpAddress('172.16.0.0/12')"))
+                        .access((authentication, context) -> {
+                            String authorization = context.getRequest().getHeader("Authorization");
+                            boolean tokenMatches = prometheusMetricsToken != null
+                                    && !prometheusMetricsToken.isBlank()
+                                    && authorization != null
+                                    && authorization.startsWith("Bearer ")
+                                    && MessageDigest.isEqual(
+                                            authorization.substring(7).getBytes(StandardCharsets.UTF_8),
+                                            prometheusMetricsToken.getBytes(StandardCharsets.UTF_8)
+                                    );
+                            boolean trustedMonitoringNetwork = new IpAddressMatcher("172.16.0.0/12")
+                                    .matches(context.getRequest());
+                            return new AuthorizationDecision(tokenMatches || trustedMonitoringNetwork);
+                        })
 
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
 
