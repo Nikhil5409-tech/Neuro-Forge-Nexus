@@ -86,6 +86,10 @@ export class App implements OnInit {
   backendHealthLoading = false;
   backendHealthError = '';
   backendHealthCheckedAt: Date | null = null;
+  monitoringOverview: import('./api.service').MonitoringOverview | null = null;
+  monitoringAlerts: import('./api.service').MonitoringAlerts | null = null;
+  monitoringMetricsLoading = false;
+  monitoringMetricsError = '';
   deliveryLoadError = '';
   deliveryLoading = false;
   deliveryVersion = '';
@@ -471,11 +475,14 @@ export class App implements OnInit {
   refreshMonitoring(): void {
     this.loadDelivery();
     this.loadBuilds();
+    this.loadMonitoringMetrics();
+    this.loadBackendHealth();
   }
 
   selectMonitoringScreen(screen: string): void {
     if (this.monitoringScreens.includes(screen)) this.selectedMonitoringScreen = screen;
-    if (screen === 'Service Health') this.loadBackendHealth();
+    if (screen === 'Service Health') { this.loadBackendHealth(); this.loadMonitoringMetrics(); }
+    if (screen === 'Resource Monitoring' || screen === 'Alert Management') this.loadMonitoringMetrics();
     if (screen === 'Deployment Tracking' || screen === 'Rollback Validation') this.loadDelivery();
   }
 
@@ -628,6 +635,32 @@ export class App implements OnInit {
       },
     });
   }
+
+  private loadMonitoringMetrics(): void {
+    this.monitoringMetricsLoading = true;
+    this.monitoringMetricsError = '';
+    this.api.monitoringOverview().subscribe({
+      next: value => { this.monitoringOverview = value; this.monitoringMetricsLoading = false; this.changeDetector.markForCheck(); },
+      error: () => { this.monitoringMetricsError = 'Grafana Cloud metrics could not be loaded. Check backend read-token configuration.'; this.monitoringMetricsLoading = false; this.changeDetector.markForCheck(); },
+    });
+    this.api.monitoringAlerts().subscribe({
+      next: value => { this.monitoringAlerts = value; this.changeDetector.markForCheck(); },
+      error: () => { this.monitoringAlerts = null; this.changeDetector.markForCheck(); },
+    });
+  }
+
+  monitoringMetric(key: string, unit = ''): string {
+    const value = this.monitoringOverview?.metrics?.[key];
+    if (value === null || value === undefined || value === '') return '—';
+    const numeric = Number(value);
+    if (!Number.isFinite(numeric)) return String(value);
+    if (key.toLowerCase().includes('bytes')) return (numeric / (1024 * 1024)).toFixed(1) + ' MB';
+    if (key === 'processCpuUsage') return (numeric * 100).toFixed(1) + '%';
+    if (key === 'httpAverageLatencySeconds') return (numeric * 1000).toFixed(0) + ' ms';
+    return numeric.toFixed(2) + unit;
+  }
+
+  get monitoringFiringAlertCount(): number { return this.monitoringAlerts?.firing?.length ?? 0; }
 
   private loadBackendHealth(): void {
     this.backendHealthLoading = true;
