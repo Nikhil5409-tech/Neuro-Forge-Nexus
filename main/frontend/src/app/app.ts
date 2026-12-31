@@ -451,7 +451,7 @@ export class App implements OnInit {
     }
     if (view === 'Build status') this.loadBuilds();
     if (view === 'Delivery' || view === 'Monitoring') this.loadDelivery();
-    if (view === 'Monitoring') this.loadBuilds();
+    if (view === 'Monitoring') { this.loadBuilds(); this.loadMonitoringMetrics(); this.loadBackendHealth(); }
     if (view === 'Code quality') this.loadSonarQuality();
     if (view === 'Team') this.loadTeamAssignments();
     if (view === 'Bug reports') {
@@ -660,7 +660,7 @@ export class App implements OnInit {
     return numeric.toFixed(2) + unit;
   }
 
-  get monitoringFiringAlertCount(): number { return this.monitoringAlerts?.firing?.length ?? 0; }
+  get monitoringFiringAlertCount(): number { return Number(this.monitoringAlerts?.firingCount ?? 0); }
 
   private loadBackendHealth(): void {
     this.backendHealthLoading = true;
