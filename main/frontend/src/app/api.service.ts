@@ -118,6 +118,9 @@ export interface SonarQualityProject {
   lastAnalysisDate: string | null;
 }
 
+export interface MonitoringOverview { configured: boolean; message?: string; metrics?: Record<string, string | number | null>; }
+export interface MonitoringAlerts { configured: boolean; firing?: unknown[]; pending?: unknown[]; }
+
 export interface LoginResponse {
   token: string;
   user: User;
@@ -325,6 +328,14 @@ export class ApiService {
 
   builds(): Observable<BuildRecord[]> {
     return this.http.get<BuildRecord[]>(`${this.baseUrl}/cicd/builds`);
+  }
+
+  monitoringOverview(): Observable<MonitoringOverview> {
+    return this.http.get<MonitoringOverview>(`${this.baseUrl}/monitoring/overview`);
+  }
+
+  monitoringAlerts(): Observable<MonitoringAlerts> {
+    return this.http.get<MonitoringAlerts>(`${this.baseUrl}/monitoring/alerts`);
   }
 
   backendHealth(): Observable<{ status: string }> {
