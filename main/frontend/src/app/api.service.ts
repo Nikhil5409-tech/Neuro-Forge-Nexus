@@ -119,7 +119,7 @@ export interface SonarQualityProject {
 }
 
 export interface MonitoringOverview { configured: boolean; message?: string; metrics?: Record<string, string | number | null>; }
-export interface MonitoringAlerts { configured: boolean; firing?: unknown[]; pending?: unknown[]; }
+export interface MonitoringAlerts { configured: boolean; firingCount?: number | string; pendingCount?: number | string; }
 
 export interface LoginResponse {
   token: string;
