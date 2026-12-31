@@ -59,6 +59,10 @@ app:
   monitoring:
     # Dedicated token for remote Prometheus scrapers; leave unset to disable token access.
     prometheus-token: ${PROMETHEUS_METRICS_TOKEN:}
+    # Grafana Cloud Prometheus read endpoint; keep credentials server-side only.
+    prometheus-query-url: ${GRAFANA_CLOUD_PROMETHEUS_URL:}
+    prometheus-username: ${GRAFANA_CLOUD_PROMETHEUS_USERNAME:}
+    prometheus-read-token: ${GRAFANA_CLOUD_PROMETHEUS_READ_TOKEN:}
 
 
 # Milestone 4 observability endpoints. Metrics are exposed for Prometheus scraping.

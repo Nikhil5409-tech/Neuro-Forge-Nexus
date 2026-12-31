@@ -394,15 +394,15 @@
             </nav>
             @if (selectedMonitoringScreen === 'Resource Monitoring') {
               <div class="monitoring-screen-content">
-                <div class="monitoring-section-heading"><div><h3>Resource monitoring</h3><p>Prometheus / Grafana telemetry connection</p></div><span class="monitoring-connection-pill is-pending">NOT CONNECTED</span></div>
+                <div class="monitoring-section-heading"><div><h3>Resource monitoring</h3><p>Prometheus / Grafana telemetry connection</p></div><span class="monitoring-connection-pill" [class.is-pending]="!monitoringOverview?.configured">{{ monitoringOverview?.configured ? "GRAFANA CLOUD CONNECTED" : "READ CONNECTION NOT CONFIGURED" }}</span></div>
                 <div class="monitoring-resource-grid">
-                  <article class="monitoring-resource-card"><span>CPU usage</span><strong>—</strong><small>Backend process / host</small></article>
-                  <article class="monitoring-resource-card"><span>Memory (RSS)</span><strong>—</strong><small>Backend process</small></article>
-                  <article class="monitoring-resource-card"><span>Host RAM used</span><strong>—</strong><small>Node Exporter</small></article>
-                  <article class="monitoring-resource-card"><span>Average latency</span><strong>—</strong><small>HTTP request metrics</small></article>
-                  <article class="monitoring-resource-card"><span>Error rate</span><strong>—</strong><small>HTTP 5xx ratio</small></article>
+                  <article class="monitoring-resource-card"><span>Process CPU</span><strong>{{ monitoringMetric("processCpuUsage") }}</strong><small>Render JVM process</small></article>
+                  <article class="monitoring-resource-card"><span>JVM heap used</span><strong>{{ monitoringMetric("jvmHeapUsedBytes") }}</strong><small>Java heap allocation</small></article>
+                  <article class="monitoring-resource-card"><span>JVM heap max</span><strong>{{ monitoringMetric("jvmHeapMaxBytes") }}</strong><small>Configured heap ceiling</small></article>
+                  <article class="monitoring-resource-card"><span>Average latency</span><strong>{{ monitoringMetric("httpAverageLatencySeconds") }}</strong><small>HTTP request metrics</small></article>
+                  <article class="monitoring-resource-card"><span>HTTP 5xx rate</span><strong>{{ monitoringMetric("http5xxRate", "/s") }}</strong><small>Server error responses per second</small></article>
                 </div>
-                <div class="monitoring-empty-chart"><strong>Resource trends will appear here</strong><span>Live time-series data is not available from the Render-hosted service yet.</span></div>
+                <div class="monitoring-empty-chart"><strong>{{ monitoringMetricsLoading ? "Refreshing live metrics…" : monitoringMetricsError || (monitoringOverview?.configured ? "Live Grafana Cloud metrics loaded" : "Grafana Cloud read access is not configured") }}</strong><span>Backend JVM and HTTP metrics are queried securely through the NeuroForge API.</span></div>
                 <a class="repository-link" href="http://localhost:3000/d/neuroforge-overview/neuroforge-nexus-backend-overview" target="_blank" rel="noopener noreferrer">Open Grafana resource dashboard ↗</a>
                 <p class="inline-empty">Host and container metrics require the self-hosted Docker monitoring stack. Render does not expose host-level Node Exporter or cAdvisor metrics through this application.</p>
               </div>
@@ -419,8 +419,8 @@
             }
             @if (selectedMonitoringScreen === 'Alert Management') {
               <div class="monitoring-screen-content">
-                <div class="monitoring-section-heading"><div><h3>Alert rules and notifications</h3><p>{{ monitoringConfiguredAlertRuleCount }} Prometheus rules defined in the monitoring configuration</p></div><span class="monitoring-connection-pill is-pending">LIVE STATE UNAVAILABLE</span></div>
-                <div class="monitoring-alert-summary"><strong>—</strong><span>Open alerts</span><small>Alertmanager is not connected to this dashboard</small></div>
+                <div class="monitoring-section-heading"><div><h3>Alert rules and notifications</h3><p>{{ monitoringConfiguredAlertRuleCount }} Prometheus rules defined in the monitoring configuration</p></div><span class="monitoring-connection-pill" [class.is-pending]="!monitoringAlerts?.configured">{{ monitoringAlerts?.configured ? "LIVE PROMETHEUS STATE" : "LIVE STATE UNAVAILABLE" }}</span></div>
+                <div class="monitoring-alert-summary"><strong>{{ monitoringAlerts?.configured ? monitoringFiringAlertCount : "—" }}</strong><span>Open alerts</span><small>{{ monitoringAlerts?.configured ? "Live Prometheus firing alerts" : "Grafana Cloud read access is not configured" }}</small></div>
                 <ul class="monitoring-rule-list">
                   <li>Backend scrape target unavailable</li><li>JVM heap usage above 85%</li><li>HTTP 5xx rate above 5%</li><li>Host CPU, memory and disk thresholds</li><li>Container CPU and memory thresholds</li>
                 </ul>
@@ -467,7 +467,7 @@
             </div>
             @if (backendHealthError) { <p class="inline-empty" role="status">{{ backendHealthError }}</p> }
             <div class="project-meta"><span>Last checked</span><strong>{{ backendHealthCheckedAt ? dateLabel(backendHealthCheckedAt.toISOString()) : 'Not checked yet' }}</strong></div>
-            <p class="inline-empty">This check reports backend application health only. CPU, memory, logs and deployment environment health are available through the Prometheus/Grafana monitoring stack when configured.</p>
+            <p class="inline-empty">Prometheus scrape status: {{ monitoringOverview?.configured ? (monitoringMetric("backendUp") === "1.00" ? "UP" : monitoringMetric("backendUp") === "—" ? "NO DATA" : monitoringMetric("backendUp")) : "Read connection not configured" }}. JVM and HTTP telemetry is queried from Grafana Cloud.</p>
           </section>
           }
         }

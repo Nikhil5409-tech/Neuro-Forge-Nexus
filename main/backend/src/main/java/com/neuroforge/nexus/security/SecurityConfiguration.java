@@ -78,6 +78,9 @@ public class SecurityConfiguration {
                             return new AuthorizationDecision(tokenMatches || trustedMonitoringNetwork);
                         })
 
+                        .requestMatchers(HttpMethod.GET, "/api/monitoring/**")
+                        .hasAnyRole("ADMIN", "DEVOPS_ENGINEER")
+
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
 
                         .requestMatchers(HttpMethod.POST, "/api/projects")
