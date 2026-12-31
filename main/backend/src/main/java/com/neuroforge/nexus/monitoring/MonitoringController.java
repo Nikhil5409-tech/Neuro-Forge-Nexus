@@ -51,9 +51,9 @@ public class MonitoringController {
     @GetMapping("/alerts")
     public Map<String, Object> alerts() {
         if (!configured) return Map.of("configured", false, "alerts", List.of());
-        Object firing = query("ALERTS{alertstate=\"firing\"}");
-        Object pending = query("ALERTS{alertstate=\"pending\"}");
-        return Map.of("configured", true, "firing", firing, "pending", pending);
+        Object firing = query("count(ALERTS{alertstate=\"firing\"})");
+        Object pending = query("count(ALERTS{alertstate=\"pending\"})");
+        return Map.of("configured", true, "firingCount", firing == null ? 0 : firing, "pendingCount", pending == null ? 0 : pending);
     }
 
     private Object query(String promql) {
