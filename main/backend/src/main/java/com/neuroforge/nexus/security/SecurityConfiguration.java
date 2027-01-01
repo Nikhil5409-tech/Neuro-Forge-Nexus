@@ -78,8 +78,9 @@ public class SecurityConfiguration {
                             return new AuthorizationDecision(tokenMatches || trustedMonitoringNetwork);
                         })
 
+                        // Monitoring Center is a read-only operational view available to all workspace roles.
                         .requestMatchers(HttpMethod.GET, "/api/monitoring/**")
-                        .hasAnyRole("ADMIN", "DEVOPS_ENGINEER")
+                        .hasAnyRole("ADMIN", "PROJECT_MANAGER", "DEVELOPER", "TESTER", "DEVOPS_ENGINEER")
 
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
 
